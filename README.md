@@ -223,6 +223,21 @@ well, and the refusal names it. The ponytail verdict (`net: -N lines` /
 list if you do not run that review, and no verdict is required. The gate never
 looks up how the section was produced, so a command of your own is fine.
 
+## When `.git` is read-only
+
+Some sandboxes mount `.git` read-only (Docker-based ones usually do, while
+deny-rule sandboxes pin only `config` and `hooks`). When `.git/review` cannot be
+written, the plugin uses `<repo>/.review/` instead — same file names, same
+checks — and refuses to use it until git ignores it, because a record must never
+be committed:
+
+```sh
+echo '.review/' >> .gitignore
+```
+
+The refusal tells you exactly that. Nothing else changes; the record and its
+inspection marker move together.
+
 ## Limits
 
 Stated so nobody trusts it further than it goes:

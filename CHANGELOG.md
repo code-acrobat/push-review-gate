@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-12
+
+### Added
+
+- A fallback record directory: when `.git/review` is read-only (a sandbox that
+  mounts `.git` read-only), the record and its inspection marker live in
+  `<repo>/.review`, which must be gitignored — the gate refuses until it is.
+
 ## [0.1.4] - 2026-12-12
 
 ### Added

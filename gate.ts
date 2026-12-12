@@ -59,13 +59,7 @@ export function changedFiles(cwd: string, sha: string): string[] {
 }
 
 // The plugin writes this when it sees the session inspect the change; the gate only reads it, so it survives into a later session.
-export function reviewDir(cwd: string): string {
-  return path.join(repoRoot(cwd), ".git", "review")
-}
-
-// A read-only .git/review (a sandbox pin, a foreign checkout) must be named, not reported as "no inspection".
-export function reviewDirWritable(cwd: string): boolean {
-  const dir = reviewDir(cwd)
+function writableDir(dir: string): boolean {
   try {
     fs.mkdirSync(dir, { recursive: true })
     fs.accessSync(dir, fs.constants.W_OK)
@@ -75,8 +69,30 @@ export function reviewDirWritable(cwd: string): boolean {
   }
 }
 
+// `.git/review` normally; `<root>/.review` when `.git` is mounted read-only (Docker sandboxes) — that one must be gitignored.
+export function reviewDir(cwd: string): string {
+  const root = repoRoot(cwd)
+  const inGit = path.join(root, ".git", "review")
+  return writableDir(inGit) ? inGit : path.join(root, ".review")
+}
+
+export function reviewDirWritable(cwd: string): boolean {
+  return writableDir(reviewDir(cwd))
+}
+
+// The fallback lives in the worktree, so git must ignore it — a committed review record would be pushed.
+export function fallbackIgnored(cwd: string): boolean {
+  if (reviewDir(cwd) !== path.join(repoRoot(cwd), ".review")) return true
+  try {
+    execFileSync("git", ["check-ignore", "-q", ".review"], { cwd: repoRoot(cwd), stdio: ["ignore", "ignore", "ignore"] })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function markerPath(cwd: string, sha: string): string {
-  return path.join(repoRoot(cwd), ".git", "review", `${sha}.inspected`)
+  return path.join(reviewDir(cwd), `${sha}.inspected`)
 }
 
 export function inspected(cwd: string, sha: string): boolean {
@@ -90,7 +106,7 @@ export function inspected(cwd: string, sha: string): boolean {
 
 export function markInspected(cwd: string, sha: string, what: string): void {
   try {
-    fs.mkdirSync(path.join(repoRoot(cwd), ".git", "review"), { recursive: true })
+    fs.mkdirSync(reviewDir(cwd), { recursive: true })
     fs.writeFileSync(markerPath(cwd, sha), `${new Date().toISOString()} ${what}\n`)
   } catch {
     // read-only or no repository: the gate reports the missing marker
@@ -112,13 +128,16 @@ export function isInspection(tool: string, args: unknown, cwd: string, sha: stri
 
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
 export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): string | undefined {
-  const file = path.join(repoRoot(cwd), ".git", "review", `${sha}.md`)
+  const file = path.join(reviewDir(cwd), `${sha}.md`)
   let text: string
   try {
     text = fs.readFileSync(file, "utf8")
   } catch {
+    if (!fallbackIgnored(cwd)) {
+      return `the record lives in .review because .git/review is not writable — add '.review' to .gitignore first (it must never be committed)`
+    }
     if (!reviewDirWritable(cwd)) {
-      return `${reviewDir(cwd)} is not writable here — the record cannot be written (a sandbox profile must leave .git/review unpinned)`
+      return `${reviewDir(cwd)} is not writable here — the record cannot be written`
     }
     return `the review record ${file} is missing`
   }
@@ -137,8 +156,11 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
     return `${file} does not name ${unnamed.length} changed file(s): ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ", …" : ""}`
   }
   if (changedFiles(cwd, sha).length > 0 && !inspected(cwd, sha)) {
+    if (!fallbackIgnored(cwd)) {
+      return `the inspection marker lives in .review because .git/review is not writable — add '.review' to .gitignore first`
+    }
     if (!reviewDirWritable(cwd)) {
-      return `${reviewDir(cwd)} is not writable here — the inspection marker cannot be written (a sandbox profile must leave .git/review unpinned)`
+      return `${reviewDir(cwd)} is not writable here — the inspection marker cannot be written`
     }
     return `nothing has looked at this change yet — run 'git diff' or read the changed files (the plugin records it)`
   }

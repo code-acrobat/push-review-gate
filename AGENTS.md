@@ -22,7 +22,10 @@ technical map.
 
 `.git/review/<sha>.md`, sha from `git rev-parse HEAD` in the tool call's cwd.
 Inside `.git` on purpose: never pushed, and an amend changes the sha so a stale
-record cannot be reused. Required sections, in precedence order: the V2 config-entry options
+record cannot be reused. `reviewDir()` falls back to `<repo>/.review` when
+`.git/review` is not writable (read-only `.git` mounts); the fallback is refused
+until `git check-ignore .review` passes, because a committed record would be
+pushed. Marker and record always live in the same directory. Required sections, in precedence order: the V2 config-entry options
 (`ctx.options.sections`, i.e. `["pkg", {sections: [...]}]`), then
 `<config>/opencode/push-review-gate.json` (`{"sections": [...]}`), then the
 default `Review` + `Ponytail`. Entries may carry a leading `##`. The verdict

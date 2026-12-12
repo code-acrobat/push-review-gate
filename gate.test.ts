@@ -3,7 +3,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { execFileSync } from "node:child_process"
-import { checkGate, gateReason, headSha, inspected, isInspection, markInspected, refusal, requiredSections } from "./gate.ts"
+import { checkGate, fallbackIgnored, gateReason, headSha, inspected, isInspection, markInspected, refusal, requiredSections } from "./gate.ts"
 
 // No ambient config for the default scenarios.
 const neutral = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
@@ -162,14 +162,24 @@ function configWith(sections: string[]): void {
   assert.equal(inspected(dir, sha), true)
 }
 
-// 12. a read-only .git/review is reported as such, not as a missing review
+// 12. a read-only .git/review falls back to .review, which must be gitignored first
 {
   const dir = repo()
   const rd = path.join(dir, ".git", "review")
   fs.mkdirSync(rd, { recursive: true })
   fs.chmodSync(rd, 0o500)
   const sha = headSha(dir)!
-  assert.match(refusal(dir, sha)!, /is not writable here/)
+  assert.match(refusal(dir, sha)!, /add '\.review' to \.gitignore/)
+
+  fs.writeFileSync(path.join(dir, ".gitignore"), ".review/\n")
+  fs.mkdirSync(path.join(dir, ".review"), { recursive: true })
+  assert.equal(fallbackIgnored(dir), true)
+  fs.writeFileSync(path.join(dir, ".review", `${sha}.md`), "## Review\nx\n## Ponytail\nLean already\n")
+  assert.equal(refusal(dir, sha), undefined)
+  markInspected(dir, sha, "test")
+  assert.equal(inspected(dir, sha), true)
+  assert.match(fs.readFileSync(path.join(dir, ".review", `${sha}.inspected`), "utf8"), /test/)
+
   fs.chmodSync(rd, 0o700)
 }
 
