@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-12
+
+### Added
+
+- A worked `## Privacy` lens: what a change carries across context boundaries —
+  another employer's or customer's internals, ticket ids from internal trackers,
+  real data in fixtures, people in logs. The README's global-rule snippet states
+  the rule: one context's internals never appear in another's repository, and a
+  public one carries none.
+
 ## [0.1.3] - 2026-12-12
 
 ### Fixed
