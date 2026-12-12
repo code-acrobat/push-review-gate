@@ -1,0 +1,41 @@
+{
+  "name": "@codeacrobat/push-review-gate",
+  "version": "0.1.0",
+  "description": "OpenCode plugin: refuse a push until .git/review/<sha>.md records both reviews for the commit being pushed",
+  "license": "MIT",
+  "author": "Joerg Meltzer",
+  "homepage": "https://github.com/code-acrobat/push-review-gate",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/code-acrobat/push-review-gate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/code-acrobat/push-review-gate/issues"
+  },
+  "keywords": [
+    "opencode",
+    "plugin",
+    "review",
+    "git",
+    "push",
+    "coding-agent"
+  ],
+  "main": "./index.ts",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "files": [
+    "index.ts",
+    "gate.ts"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.2.5"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types gate.test.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
