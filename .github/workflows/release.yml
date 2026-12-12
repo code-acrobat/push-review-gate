@@ -23,8 +23,14 @@ jobs:
           pkg="$(node -p 'require("./package.json").version')"
           [ "$ver" = "$pkg" ] || { echo "tag $GITHUB_REF_NAME does not match package version $pkg" >&2; exit 1; }
       - run: npm test
-      - name: publish
-        run: npm publish --provenance
+      - name: publish (skip a version that already exists)
+        run: |
+          ver="$(node -p 'require("./package.json").version')"
+          if npm view "@codeacrobat/push-review-gate@$ver" version >/dev/null 2>&1; then
+            echo "::notice::@codeacrobat/push-review-gate@$ver is already published — skipping the publish step"
+          else
+            npm publish --provenance
+          fi
       - name: create release
         env:
           GH_TOKEN: ${{ github.token }}

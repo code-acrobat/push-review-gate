@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
+### Fixed
+
+- The release skips the publish step when that version is already on npm, so a
+  bootstrap publish by hand and the tag no longer collide; the GitHub release is
+  still created either way.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
