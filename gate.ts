@@ -59,6 +59,22 @@ export function changedFiles(cwd: string, sha: string): string[] {
 }
 
 // The plugin writes this when it sees the session inspect the change; the gate only reads it, so it survives into a later session.
+export function reviewDir(cwd: string): string {
+  return path.join(repoRoot(cwd), ".git", "review")
+}
+
+// A read-only .git/review (a sandbox pin, a foreign checkout) must be named, not reported as "no inspection".
+export function reviewDirWritable(cwd: string): boolean {
+  const dir = reviewDir(cwd)
+  try {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.accessSync(dir, fs.constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function markerPath(cwd: string, sha: string): string {
   return path.join(repoRoot(cwd), ".git", "review", `${sha}.inspected`)
 }
@@ -101,6 +117,9 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
   try {
     text = fs.readFileSync(file, "utf8")
   } catch {
+    if (!reviewDirWritable(cwd)) {
+      return `${reviewDir(cwd)} is not writable here — the record cannot be written (a sandbox profile must leave .git/review unpinned)`
+    }
     return `the review record ${file} is missing`
   }
   const sections = requiredSections(sectionsOverride)
@@ -118,6 +137,9 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
     return `${file} does not name ${unnamed.length} changed file(s): ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ", …" : ""}`
   }
   if (changedFiles(cwd, sha).length > 0 && !inspected(cwd, sha)) {
+    if (!reviewDirWritable(cwd)) {
+      return `${reviewDir(cwd)} is not writable here — the inspection marker cannot be written (a sandbox profile must leave .git/review unpinned)`
+    }
     return `nothing has looked at this change yet — run 'git diff' or read the changed files (the plugin records it)`
   }
   return undefined

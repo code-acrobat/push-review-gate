@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-12
+
+### Fixed
+
+- A read-only `.git/review` (a sandbox profile that pins it, a foreign checkout)
+  is now reported as "not writable here" instead of looking like a missing
+  record or a missing inspection — the failure names the directory instead of
+  sending the agent in circles.
+
 ## [0.1.2] - 2026-12-12
 
 ### Fixed

@@ -162,4 +162,15 @@ function configWith(sections: string[]): void {
   assert.equal(inspected(dir, sha), true)
 }
 
+// 12. a read-only .git/review is reported as such, not as a missing review
+{
+  const dir = repo()
+  const rd = path.join(dir, ".git", "review")
+  fs.mkdirSync(rd, { recursive: true })
+  fs.chmodSync(rd, 0o500)
+  const sha = headSha(dir)!
+  assert.match(refusal(dir, sha)!, /is not writable here/)
+  fs.chmodSync(rd, 0o700)
+}
+
 console.log("gate.test.ts: all checks passed")
