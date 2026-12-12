@@ -1,75 +1,82 @@
 # push-review-gate
 
-OpenCode plugin (V1 + V2) that refuses a push until the commit being pushed
-has a review record — `.git/review/<sha>.md` with a `## Review` and a
-`## Ponytail` section and a verdict. It does not review anything; it makes
-forgetting visible.
+An OpenCode plugin that refuses a push that has not been reviewed. It does not
+review anything — it makes forgetting impossible.
 
-## Contract
+## Why this exists
 
-`.git/review/<sha>.md` (inside `.git`, so it is never pushed) must contain a
-`## Review` section, a `## Ponytail` section, and a ponytail verdict of
-`net: -N lines` or `Lean already`. The file is named for the commit, so an
-amended commit invalidates it and a stale record cannot be reused.
+The rule "run the reviews before you push" lives in the workspace's agent
+instructions and works fine — until the session is interrupted. A change
+request arrives mid-review, the agent follows it, the diff grows, and the push
+happens with the review half done or not done at all. It happened twice on the
+same day here, once shipping a convenience flag that replaced a configuration
+file with something unparsable.
 
-Refused: a shell `git push`, an MCP `host_run` carrying a push, and a
-pull/merge-request creation — any MCP tool whose name ends in
-`write_pr_create`, `create_pull_request` or `create_merge_request`, whichever
-forge it belongs to. The refusal names the file to write.
+That is not a knowledge problem, it is an attention problem, and attention is
+not a thing a paragraph of instructions can fix. So the check is mechanical:
+the push fails, and the failure names the file that records the review for
+exactly the commit being pushed. Either the review happens, or the push does
+not happen.
 
-## What it expects of your setup
+## What it does
 
-The gate reads a record; two things have to exist in your workflow for that
-record to mean anything:
+- A `git push` — from the shell or through an MCP command tool — is refused
+  unless `.git/review/<sha>.md` exists for the commit being pushed, with a
+  `## Review` section, a `## Ponytail` section and a verdict
+  (`net: -N lines` or `Lean already`).
+- Creating a pull or merge request is refused under the same rule.
+- The record sits inside `.git/`, so it is never pushed; it is named for the
+  commit, so amending invalidates it and a stale record cannot be reused.
 
-- **a review pass** — whatever your harness uses (`/review`, a reviewer agent, a
-  human reading the diff). The gate cannot see it; it only sees the section.
-- **the `ponytail` skill set** — its review step is what ends in the
-  `net: -N lines` / `Lean already` verdict the gate requires
-  ([`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail),
-  install it as a skill so `/ponytail-review` exists). Without it, write the
-  same one-line verdict yourself; the gate only matches the text.
-
-No other plugins are required: the package has no runtime dependency beyond
-OpenCode's own plugin API.
+When the gate refuses, it prints the exact path to write and what belongs in
+it. That is the whole interaction — there is no mode, no flag, no override.
 
 ## Install
 
-npm (recommended): add the pin to your opencode config — done.
+npm (recommended): add the pin to your opencode config.
 
 ```json
 "plugins": ["@codeacrobat/push-review-gate@0.1.0"]
 ```
 
+Without a config entry, copy it into the auto-load plugin dir:
+
 ```sh
 ./install.sh
 ```
 
-Copies `index.ts` + `gate.ts` to
-`~/.config/opencode/plugins/push-review-gate` — the plugins dir auto-loads in
-every opencode session, sandboxes included, no config entry needed. Uninstall:
-`rm -rf ~/.config/opencode/plugins/push-review-gate`.
+That puts `index.ts` + `gate.ts` into
+`~/.config/opencode/plugins/push-review-gate`, which loads in every opencode
+session, sandboxes included. Uninstall: `rm -rf` that directory.
 
 Per-project alternative: copy this directory into the project as
-`.opencode/plugins/push-review-gate/`; no package.json needed.
+`.opencode/plugins/push-review-gate/`; no `package.json` needed.
+
+## What it expects of your setup
+
+The gate reads a record, so two things need to exist in your workflow:
+
+- **a review pass** — whatever your harness calls it (`/review`, a reviewer
+  agent, or you reading the diff). The gate cannot see that it happened; it
+  only sees the section in the file.
+- **the `ponytail` skill set** — its review is what ends in the
+  `net: -N lines` / `Lean already` verdict the gate looks for
+  ([`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail)).
+  If you do not use it, write the same one-line verdict yourself.
+
+No other plugin is required.
 
 ## Limits
 
-Deliberate, stated so nobody trusts it further than it goes:
+Stated so nobody trusts it further than it goes:
 
-- the push command is matched textually (`git push`), not parsed — a crafted
-  command gets past it;
-- only OpenCode's tool calls are gated; a push from another shell, another
-  harness, or a direct API call is not seen — pair it with a `pre-push` hook
-  where the workspace can install one;
-- the PR/MR matcher is a name-suffix list; a forge MCP that names its tool
-  differently is not gated (the push path still is);
-- the verdict is not checked for honesty — a hand-written `Lean already` passes.
-  It proves the record exists for that commit, not that the reviews happened.
+- the push command is matched textually; a crafted command gets past it;
+- only OpenCode's tool calls are seen — a push from another shell, another
+  harness or a direct API call is not gated (pair it with a `pre-push` hook if
+  your workspace can install one);
+- the verdict is not checked for honesty: the gate proves the record exists for
+  that commit, not that the reviews were any good.
 
-The shell-side net (a `pre-push` hook) belongs to the workspace that installs
-this, not to the package.
+## License
 
-## Test
-
-`npm test` (runs `node --experimental-strip-types gate.test.ts`, node >= 22.6).
+MIT — see [LICENSE](LICENSE). The technical map is in [AGENTS.md](AGENTS.md).

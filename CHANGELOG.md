@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- README rewritten for users (why it exists, install, what it expects); the
+  technical map moved to AGENTS.md.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

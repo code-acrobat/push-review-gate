@@ -1,0 +1,60 @@
+# AGENTS.md — push-review-gate
+
+Public OpenCode plugin: refuse a push or PR/MR create until the commit being
+pushed has a review record. User-facing story in `README.md`; this file is the
+technical map.
+
+## Map
+
+| File | Role |
+|------|------|
+| `index.ts` | Plugin wiring only: both OpenCode shapes — V1 `server()` returning `"tool.execute.before"`, V2 `Plugin.define` + `ctx.tool.hook("execute.before")` — calling `gateReason` then `checkGate`. |
+| `gate.ts` | The whole decision: `gateReason(tool, args)` and `checkGate(cwd, trigger)`. Deliberately imports nothing from the harness so the test runs under plain Node. |
+| `gate.test.ts` | Assert script, `npm test` (`node --experimental-strip-types`). Covers missing/incomplete/stale records, a good record, non-repos, and the three trigger shapes. |
+| `install.sh` | Copies `index.ts` + `gate.ts` into `~/.config/opencode/plugins/push-review-gate` (auto-load dir). No config entry needed. |
+| `package.json` | npm `@codeacrobat/push-review-gate`, `main: ./index.ts` (consumers are opencode/bun, not plain Node), `files` ships the two `.ts` only, `publishConfig.access: public`. |
+| `.github/workflows/ci.yml` | push to `main` + PR: `npm test`. |
+| `.github/workflows/release.yml` | tag `v*`: tag = `package.json` version, tests, `npm publish` (`NPM_TOKEN` secret), GitHub release with notes from `CHANGELOG.md`. |
+| `.github/dependabot.yml` | weekly grouped github-actions updates, `ci` prefix. |
+| `CHANGELOG.md` | Keep-a-Changelog; the release workflow extracts the `## [x.y.z]` section. |
+
+## Contract
+
+`.git/review/<sha>.md`, sha from `git rev-parse HEAD` in the tool call's cwd.
+Inside `.git` on purpose: never pushed, and an amend changes the sha so a stale
+record cannot be reused. Required: the literal `## Review`, the literal
+`## Ponytail`, and a verdict matching `net:\s*-\d+\s*lines|Lean already`.
+`headSha` returns nothing outside a repo or before the first commit — then
+there is nothing to gate.
+
+## Triggers
+
+- `bash` whose `command` matches `/\bgit\s+push\b/`;
+- any tool name containing `host_run` whose `command` matches the same;
+- any tool name ending in `write_pr_create`, `create_pull_request` or
+  `create_merge_request` (forge-agnostic on purpose — no employer- or
+  forge-specific tool id belongs in this repo).
+
+Textual matching is a deliberate limit, not an oversight: this is a
+forgetfulness gate, not a sandbox. Do not turn it into a shell parser; a parser
+would still be bypassable and would add false refusals.
+
+## Tests and release
+
+`npm test` runs `node --experimental-strip-types gate.test.ts` (node >= 22.6).
+CI runs it on push/PR; the release workflow runs it again before publishing.
+
+Release: bump `package.json` and `CHANGELOG.md`, commit, `git tag vX.Y.Z`,
+push the tag. The workflow refuses when tag and version disagree. Requires the
+repository secret `NPM_TOKEN` (npm automation token with publish rights for
+`@codeacrobat`).
+
+## Conventions
+
+- Keep it generic: no usernames, personal paths, employer hostnames or internal
+  tool names — public repository.
+- One assertion style: plain `assert` from `node:assert/strict`, numbered
+  scenarios, a final `console.log` line.
+- Comments: at most one consecutive line, and only for a non-obvious reason.
+- No overrides: no `--stamp` helper, no bypass flag. The refusal text is the
+  interface.
