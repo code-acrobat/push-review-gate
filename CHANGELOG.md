@@ -8,11 +8,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.0] - 2026-12-12
 
-### Changed
-
-- npm publication uses trusted publishing (OIDC) with provenance; no
-  `NPM_TOKEN` secret to create, rotate or lose.
-
 
 ### Added
 
@@ -31,3 +26,8 @@ All notable changes to this project are documented here. The format follows
   the plugin's config entry; the ponytail verdict applies only while `Ponytail`
   is required.
 - `install.sh` for the auto-load plugin dir; the npm pin as the recommended path.
+
+### Changed
+
+- npm publication uses trusted publishing (OIDC) with provenance; no
+  `NPM_TOKEN` secret to create, rotate or lose.
