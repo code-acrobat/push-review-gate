@@ -59,9 +59,9 @@ Per-project alternative: copy this directory into the project as
 
 The gate reads a record, so two things need to exist in your workflow:
 
-- **a review pass** — whatever your harness calls it (`/review`, a reviewer
-  agent, or you reading the diff). The gate cannot see that it happened; it
-  only sees the section in the file.
+- **a review pass** — a reviewer agent, the harness's builtin review prompt,
+  or you reading the diff. The gate cannot see that it happened; it only sees
+  the section in the file.
 - **the `ponytail` skill set** — its review is what ends in the
   `net: -N lines` / `Lean already` verdict the gate looks for
   ([`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail)).
