@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- README: one worked example per section — the builtin review prompt, the
+  ponytail-review skill, and a personal security-review command — plus a
+  complete record.
+
 ### Added
 
 - Optional `sections` in `~/.config/opencode/push-review-gate.json`: extra review

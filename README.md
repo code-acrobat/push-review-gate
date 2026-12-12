@@ -55,23 +55,89 @@ Uninstall: `rm -rf` that directory.
 Per-project alternative: copy this directory into the project as
 `.opencode/plugins/push-review-gate/`; no `package.json` needed.
 
-## What it expects of your setup
+## Producing the sections
 
-The gate reads a record for exactly two reviews, and both are standard,
-publicly known ones:
+The gate reads a file; it never sees the reviews. Each section below is produced
+by the review you run — paste its result under that heading in
+`.git/review/<sha>.md`.
 
-- **a review pass** — the harness's builtin review prompt, a reviewer agent, or
-  you reading the diff. The gate cannot see that it happened; it only sees the
-  section in the file.
-- **the ponytail review** — the skill set from
-  [`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail),
-  whose review is what ends in the `net: -N lines` / `Lean already` verdict the
-  gate looks for. If you do not use it, write the same one-line verdict
-  yourself.
+### `## Review` — a correctness pass
 
-Nothing else is expected or recognised: a personal or team-specific review
-command is neither required nor looked up, and the gate never checks which tool
-produced the text. No other plugin is required either.
+Run `/review` (the builtin prompt; it reviews the uncommitted diff, or a
+`commit`, `branch` or `pr` you pass to it), or ask a reviewer agent for the same
+in your own words. Then:
+
+```markdown
+## Review
+- `bin/run.sh:42` — `$path` unquoted, a space in the path splits the loop. Fixed.
+- `bin/run.sh:60` — error branch returns 0. Fixed.
+No other findings.
+```
+
+### `## Ponytail` — the shrink review
+
+Run `/ponytail-review`, the skill from
+[`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail).
+It looks for what can be deleted, reused or shrunk and ends in a net line count:
+
+```markdown
+## Ponytail
+- `lib/format.sh:12-30` — reimplements `printf '%(%Y-%m-%d)T'`. 18 lines gone.
+- `lib/format.sh:44` — helper with one caller, inlined.
+net: -18 lines
+```
+
+Nothing to cut reads `Lean already.` — the gate accepts either.
+
+### `## Security` — a lens of your own
+
+Your personal security review is a command file, e.g.
+`.opencode/commands/security-review.md` (adapted from Claude Code's
+security-review guidance — drop it in your own config, it stays yours):
+
+```markdown
+---
+description: Review pending branch changes for high-confidence security vulnerabilities
+---
+
+You are a senior security engineer conducting a focused review of the changes on this branch.
+
+First inspect the repository status and identify the branch's diff against its merge base with origin/HEAD. Review the complete diff and relevant surrounding code. Focus only on security vulnerabilities introduced by these changes — not general code quality or pre-existing issues.
+
+Look for concrete, exploitable issues such as injection, authentication or authorization flaws, unsafe deserialization or code execution, path traversal, XSS, cryptographic failures, and security-relevant data exposure.
+
+Be conservative:
+- Report only findings with a clear, plausible exploit path and high confidence.
+- Exclude denial of service, resource exhaustion, rate limiting, outdated dependencies, and theoretical hardening concerns.
+- Do not report a pattern just because it might be unsafe; trace how attacker-controlled input reaches the vulnerable behavior.
+- Do not modify files or attempt to exploit the code.
+
+For each finding, include severity, file and line, the vulnerable behavior, a realistic exploit scenario, and a concrete fix. If you find no qualifying issues, say so.
+
+Use these commands only to inspect the changes (origin/HEAD self-heals to the remote's actual default branch):
+!`git symbolic-ref -q refs/remotes/origin/HEAD >/dev/null || git remote set-head origin --auto >/dev/null; git status --short; git diff --name-only $(git merge-base HEAD origin/HEAD)..HEAD; git diff $(git merge-base HEAD origin/HEAD)..HEAD`
+```
+
+Run `/security-review` and paste what it says:
+
+```markdown
+## Security
+No qualifying findings. The new path handling rejects `..` before the fs call.
+```
+
+Declare the lens so the gate demands it (see below), then a complete record
+looks like this:
+
+```markdown
+## Review
+- `bin/run.sh:42` — quoted; no other findings.
+
+## Ponytail
+net: -18 lines
+
+## Security
+No qualifying findings.
+```
 
 ## Adding a review of your own
 
