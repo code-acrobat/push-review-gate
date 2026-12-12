@@ -57,17 +57,21 @@ Per-project alternative: copy this directory into the project as
 
 ## What it expects of your setup
 
-The gate reads a record, so two things need to exist in your workflow:
+The gate reads a record for exactly two reviews, and both are standard,
+publicly known ones:
 
-- **a review pass** — a reviewer agent, the harness's builtin review prompt,
-  or you reading the diff. The gate cannot see that it happened; it only sees
-  the section in the file.
-- **the `ponytail` skill set** — its review is what ends in the
-  `net: -N lines` / `Lean already` verdict the gate looks for
-  ([`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail)).
-  If you do not use it, write the same one-line verdict yourself.
+- **a review pass** — the harness's builtin review prompt, a reviewer agent, or
+  you reading the diff. The gate cannot see that it happened; it only sees the
+  section in the file.
+- **the ponytail review** — the skill set from
+  [`@dietrichgebert/ponytail`](https://www.npmjs.com/package/@dietrichgebert/ponytail),
+  whose review is what ends in the `net: -N lines` / `Lean already` verdict the
+  gate looks for. If you do not use it, write the same one-line verdict
+  yourself.
 
-No other plugin is required.
+Nothing else is expected or recognised: a personal or team-specific review
+command is neither required nor looked up, and the gate never checks which tool
+produced the text. No other plugin is required either.
 
 ## Limits
 
