@@ -22,8 +22,11 @@ technical map.
 
 `.git/review/<sha>.md`, sha from `git rev-parse HEAD` in the tool call's cwd.
 Inside `.git` on purpose: never pushed, and an amend changes the sha so a stale
-record cannot be reused. Required: the literal `## Review`, the literal
-`## Ponytail`, and a verdict matching `net:\s*-\d+\s*lines|Lean already`.
+record cannot be reused. Required sections come from
+`<config>/opencode/push-review-gate.json` (`{"sections": [...]}`, default
+`Review` + `Ponytail`; entries may be written with or without `##`). The verdict
+`net: -N lines|Lean already` is required only while `Ponytail` is in the list.
+Read at check time, so a reinstall is not needed after a config change.
 `headSha` returns nothing outside a repo or before the first commit — then
 there is nothing to gate.
 

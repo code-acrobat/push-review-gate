@@ -73,6 +73,22 @@ Nothing else is expected or recognised: a personal or team-specific review
 command is neither required nor looked up, and the gate never checks which tool
 produced the text. No other plugin is required either.
 
+## Adding a review of your own
+
+The two standard sections are the default; a lens you use regularly (a security
+review, an accessibility pass) is one JSON file away. Create
+`~/.config/opencode/push-review-gate.json`:
+
+```json
+{ "sections": ["Review", "Ponytail", "Security"] }
+```
+
+From then on the record needs a `## Security` section as well, and the refusal
+names it. The ponytail verdict (`net: -N lines` / `Lean already`) is expected
+whenever `Ponytail` is in the list — drop it from the list if you do not run
+that review, and no verdict is required. The gate never looks up how the section
+was produced, so a command of your own is fine.
+
 ## Limits
 
 Stated so nobody trusts it further than it goes:

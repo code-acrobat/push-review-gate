@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Optional `sections` in `~/.config/opencode/push-review-gate.json`: extra review
+  lenses (e.g. a security pass) become required sections; the ponytail verdict
+  applies only while `Ponytail` is required.
+
 ### Changed
 
 - README rewritten for users (why it exists, install, what it expects); the

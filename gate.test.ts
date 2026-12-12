@@ -3,7 +3,11 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { execFileSync } from "node:child_process"
-import { checkGate, gateReason, headSha, refusal } from "./gate.ts"
+import { checkGate, gateReason, headSha, refusal, requiredSections } from "./gate.ts"
+
+// No ambient config for the default scenarios.
+const neutral = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
+process.env.XDG_CONFIG_HOME = neutral
 
 const repo = (): string => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "prg-"))
@@ -62,5 +66,37 @@ assert.equal(gateReason("edit", { path: "a.md", content: "git push is a command"
 assert.equal(gateReason("forge-mcp_write_pr_create", {}), "pull/merge request create")
 assert.equal(gateReason("github_create_pull_request", {}), "pull/merge request create")
 assert.equal(gateReason("gitlab_create_merge_request", {}), "pull/merge request create")
+
+function configWith(sections: string[]): void {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
+  fs.mkdirSync(path.join(home, "opencode"), { recursive: true })
+  fs.writeFileSync(path.join(home, "opencode", "push-review-gate.json"), JSON.stringify({ sections }))
+  process.env.XDG_CONFIG_HOME = home
+}
+
+// 6. a lens of your own is required once configured, next to the standard pair
+{
+  const dir = repo()
+  const sha = headSha(dir)!
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n")
+  configWith(["Review", "Ponytail", "Security"])
+  assert.deepEqual(requiredSections(), ["Review", "Ponytail", "Security"])
+  assert.match(refusal(dir, sha)!, /'## Security'/)
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n## Security\nno findings\n")
+  assert.equal(refusal(dir, sha), undefined)
+}
+
+// 7. without Ponytail in the list, no verdict is expected
+{
+  const dir = repo()
+  const sha = headSha(dir)!
+  configWith(["## Review", "Security"])
+  assert.deepEqual(requiredSections(), ["Review", "Security"])
+  record(dir, sha, "## Review\nx\n## Security\nno findings\n")
+  assert.equal(refusal(dir, sha), undefined)
+  record(dir, sha, "## Review\nx\n")
+  assert.match(refusal(dir, sha)!, /'## Security'/)
+  process.env.XDG_CONFIG_HOME = neutral
+}
 
 console.log("gate.test.ts: all checks passed")
