@@ -58,6 +58,13 @@ Textual matching is a deliberate limit, not an oversight: this is a
 forgetfulness gate, not a sandbox. Do not turn it into a shell parser; a parser
 would still be bypassable and would add false refusals.
 
+## Companion rule
+
+The README recommends a global `~/.config/opencode/AGENTS.md` (the review rule +
+the record contract) because that file loads in every session; the plugin alone
+cannot explain itself outside a workspace. Keep the README block and that rule
+in sync when the contract changes — it names the four requirements.
+
 ## Tests and release
 
 `npm test` runs `node --experimental-strip-types gate.test.ts` (node >= 22.6).

@@ -149,6 +149,35 @@ No qualifying findings.
 diff: 2 files changed, 45 insertions(+), 12 deletions(-)
 ```
 
+## Tell the agent, in every session
+
+The plugin can only refuse; it cannot know why you push. The rule that makes it
+useful belongs where every session reads it — opencode loads
+`~/.config/opencode/AGENTS.md` globally, before any workspace file. Drop this
+in there:
+
+```markdown
+# AGENTS.md — global
+
+Applies to every session, scratch directories included.
+
+## Review before a push
+
+- Review the diff — a correctness/robustness pass, then the ponytail review — fix
+  what they find, repeat until an iteration finds nothing.
+- Then write `.git/review/<HEAD>.md`: `## Review`, `## Ponytail` and the verdict
+  (`net: -N lines` or `Lean already`), a `diff:` line with
+  `git show --shortstat --format= HEAD`, and every changed file named.
+- `push-review-gate` refuses a push without that record, and only once the change
+  was inspected (`git diff`, or reading the files) — look first, write second.
+- The record is the trace, not a substitute: never write it from memory; if you
+  skipped a review, say so.
+- Do the review; do not hunt for a slash command that performs it.
+```
+
+Without it, a session outside your workspace (a scratch repo, a `/tmp` test) has
+no reason to review and meets the gate as an obstacle instead of a reminder.
+
 ## Adding a review of your own
 
 The two standard sections are the default; a lens you use regularly (a security

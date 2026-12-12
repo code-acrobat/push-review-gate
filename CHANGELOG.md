@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- README recommends the global `~/.config/opencode/AGENTS.md` block, so a
+  scratch session knows the rule instead of meeting the gate as an obstacle.
+
+
 - The change has to have been inspected in the session: the plugin marks
   `.git/review/<sha>.inspected` when a tool call diffs or reads the changed
   files, and the gate refuses a push without it. Survives across sessions.
