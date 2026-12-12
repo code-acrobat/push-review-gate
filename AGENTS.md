@@ -28,9 +28,12 @@ record cannot be reused. Required sections, in precedence order: the V2 config-e
 default `Review` + `Ponytail`. Entries may carry a leading `##`. The verdict
 `net: -N lines|Lean already` is required only while `Ponytail` is in the list.
 The record must also contain a `diff: <shortstat>` line equal to
-`git show --shortstat --format= <sha>` (whitespace-collapsed); a commit with no
-shortstat (empty, or a merge) has no such requirement. This is the anti-memory
-check: a record written without looking at the commit cannot match.
+`git show --shortstat --format= <sha>` (whitespace-collapsed) and **name every
+path** from `git show --name-only --format= <sha>` (substring match, so a finding
+line carries it naturally). A commit with no shortstat (empty, or a merge) has no
+diff-line requirement. Both are anti-memory checks: a record written without
+looking at the commit cannot match — they prove contact with the change, not
+comprehension.
 Both sources are read at check time, so a change needs no reinstall; the V1
 `server()` shape has no options and uses the file.
 `headSha` returns nothing outside a repo or before the first commit — then
@@ -38,7 +41,8 @@ there is nothing to gate.
 
 ## Triggers
 
-- any tool whose argument `command` matches `/\bgit\s+push\b/` — the harness
+- any tool whose argument `command` matches `/\bgit\b[^|;&]*\bpush\b/` (flags
+  between `git` and `push` included) or contains `gh pr create` — the harness
   calls that tool `bash`, `shell`, `host_run` or something else, and the name is
   not a filter (matching on it is how the first version silently missed pushes);
 - any tool name ending in `write_pr_create`, `create_pull_request` or

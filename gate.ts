@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process"
 const DEFAULT_SECTIONS = ["Review", "Ponytail"]
 const PONYTAIL = "Ponytail"
 const VERDICT = /(net:\s*-\d+\s*lines|Lean already)/
-const PUSH = /\bgit\s+push\b/
+const PUSH = /\bgit\b[^|;&]*\bpush\b/
 
 // The sections to require: the standard pair unless the user adds lenses of their own (see README).
 export function requiredSections(override?: unknown): string[] {
@@ -39,6 +39,18 @@ export function diffLine(cwd: string, sha: string): string | undefined {
   }
 }
 
+// Every file the commit touches has to be named in the record: a review that never opened the change cannot list its surface.
+export function changedFiles(cwd: string, sha: string): string[] {
+  try {
+    return execFileSync("git", ["show", "--name-only", "--format=", sha], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "")
+  } catch {
+    return []
+  }
+}
+
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
 export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): string | undefined {
   const file = path.join(cwd, ".git", "review", `${sha}.md`)
@@ -57,6 +69,10 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
   const stat = diffLine(cwd, sha)
   if (stat && !text.replace(/\s+/g, " ").includes(`diff: ${stat}`)) {
     return `${file} has no 'diff: ${stat}' line naming what the reviews covered`
+  }
+  const unnamed = changedFiles(cwd, sha).filter((changed) => !text.includes(changed))
+  if (unnamed.length > 0) {
+    return `${file} does not name ${unnamed.length} changed file(s): ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ", …" : ""}`
   }
   return undefined
 }
@@ -88,7 +104,7 @@ export function checkGate(cwd: string, trigger: string, sectionsOverride?: unkno
 export function gateReason(tool: string, args: unknown): string | undefined {
   const command = typeof (args as { command?: unknown })?.command === "string" ? (args as { command: string }).command : ""
   // Any tool that runs a shell command — harnesses name it bash, shell, host_run, …; the name is the trigger, not a filter.
-  if (PUSH.test(command)) return tool
+  if (PUSH.test(command) || /\bgh\s+pr\s+create\b/.test(command)) return tool
   // Forge-agnostic: MCP tools that open a PR/MR, whatever the forge calls them.
   if (/(write_pr_create|create_pull_request|create_merge_request)$/.test(tool)) return "pull/merge request create"
   return undefined

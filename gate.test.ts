@@ -123,6 +123,8 @@ function configWith(sections: string[]): void {
   record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n")
   assert.match(refusal(dir, sha)!, /diff: /)
   record(dir, sha, `## Review\nx\n## Ponytail\nLean already\ndiff: ${stat}\n`)
+  assert.match(refusal(dir, sha)!, /does not name 1 changed file/)
+  record(dir, sha, `## Review\na.txt: fine\n## Ponytail\nLean already\ndiff: ${stat}\n`)
   assert.equal(refusal(dir, sha), undefined)
 }
 

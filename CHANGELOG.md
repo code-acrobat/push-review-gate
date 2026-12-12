@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The record must name every changed file (`git show --name-only`), not just the
+  shortstat: a review that never opened a file cannot list it.
+- Triggers widened: flags between `git` and `push` (`git -c … push`) and
+  `gh pr create`.
+
 - A `diff: <shortstat>` line in the record, checked against
   `git show --shortstat --format= <sha>`: a record written from memory instead
   of from the diff no longer passes.
