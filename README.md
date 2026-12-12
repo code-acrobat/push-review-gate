@@ -98,9 +98,9 @@ Nothing to cut reads `Lean already.` — the gate accepts either.
 
 ### `## Security` — a lens of your own
 
-Your personal security review is a command file, e.g.
-`.opencode/commands/security-review.md` (adapted from Claude Code's
-security-review guidance — drop it in your own config, it stays yours):
+Your personal security review is a command file (`.opencode/commands/security-review.md`)
+or a `commands` entry in your opencode config — adapted from Claude Code's
+security-review guidance, and it stays yours:
 
 ```markdown
 ---
