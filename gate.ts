@@ -27,6 +27,18 @@ export function requiredSections(override?: unknown): string[] {
   return DEFAULT_SECTIONS
 }
 
+// The commit's shortstat, so the record has to name what was actually reviewed instead of being written from memory.
+export function diffLine(cwd: string, sha: string): string | undefined {
+  try {
+    const stat = execFileSync("git", ["show", "--shortstat", "--format=", sha], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .trim()
+      .replace(/\s+/g, " ")
+    return stat || undefined
+  } catch {
+    return undefined
+  }
+}
+
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
 export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): string | undefined {
   const file = path.join(cwd, ".git", "review", `${sha}.md`)
@@ -41,6 +53,10 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
   if (lacks.length > 0) return `${file} lacks ${lacks.map((s) => `'## ${s}'`).join(", ")}`
   if (sections.includes(PONYTAIL) && !VERDICT.test(text)) {
     return `${file} has no ponytail verdict ('net: -N lines' or 'Lean already')`
+  }
+  const stat = diffLine(cwd, sha)
+  if (stat && !text.replace(/\s+/g, " ").includes(`diff: ${stat}`)) {
+    return `${file} has no 'diff: ${stat}' line naming what the reviews covered`
   }
   return undefined
 }

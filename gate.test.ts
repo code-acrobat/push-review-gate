@@ -111,4 +111,19 @@ function configWith(sections: string[]): void {
   assert.equal(refusal(dir, sha, ["Review", "Security"]), undefined)
 }
 
+// 9. a record must name the commit's shortstat, so it cannot be written from memory
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "prg-diff-"))
+  execFileSync("git", ["init", "-q"], { cwd: dir })
+  fs.writeFileSync(path.join(dir, "a.txt"), "x\n")
+  execFileSync("git", ["add", "."], { cwd: dir })
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "add a"], { cwd: dir })
+  const sha = headSha(dir)!
+  const stat = execFileSync("git", ["show", "--shortstat", "--format=", sha], { cwd: dir, encoding: "utf8" }).trim().replace(/\s+/g, " ")
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n")
+  assert.match(refusal(dir, sha)!, /diff: /)
+  record(dir, sha, `## Review\nx\n## Ponytail\nLean already\ndiff: ${stat}\n`)
+  assert.equal(refusal(dir, sha), undefined)
+}
+
 console.log("gate.test.ts: all checks passed")

@@ -27,6 +27,10 @@ record cannot be reused. Required sections, in precedence order: the V2 config-e
 `<config>/opencode/push-review-gate.json` (`{"sections": [...]}`), then the
 default `Review` + `Ponytail`. Entries may carry a leading `##`. The verdict
 `net: -N lines|Lean already` is required only while `Ponytail` is in the list.
+The record must also contain a `diff: <shortstat>` line equal to
+`git show --shortstat --format= <sha>` (whitespace-collapsed); a commit with no
+shortstat (empty, or a merge) has no such requirement. This is the anti-memory
+check: a record written without looking at the commit cannot match.
 Both sources are read at check time, so a change needs no reinstall; the V1
 `server()` shape has no options and uses the file.
 `headSha` returns nothing outside a repo or before the first commit — then

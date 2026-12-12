@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A `diff: <shortstat>` line in the record, checked against
+  `git show --shortstat --format= <sha>`: a record written from memory instead
+  of from the diff no longer passes.
+
 ### Changed
 
 - Refusal and README say it plainly: the record is the trace of the reviews,

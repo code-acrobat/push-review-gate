@@ -61,6 +61,11 @@ The gate reads a file; it never sees the reviews. Each section below is produced
 by the review you run — paste its result under that heading in
 `.git/review/<sha>.md`.
 
+The record also carries the commit's shortstat as a `diff:` line — the gate
+computes it from the commit and refuses a record whose line does not match. That
+is what catches a record written from memory instead of from the diff (it has
+happened): `git show --shortstat --format= HEAD` prints the line to paste.
+
 ### `## Review` — a correctness pass
 
 Run `/review` (the builtin prompt; it reviews the uncommitted diff, or a
@@ -72,6 +77,7 @@ in your own words. Then:
 - `bin/run.sh:42` — `$path` unquoted, a space in the path splits the loop. Fixed.
 - `bin/run.sh:60` — error branch returns 0. Fixed.
 No other findings.
+diff: 2 files changed, 45 insertions(+), 12 deletions(-)
 ```
 
 ### `## Ponytail` — the shrink review
@@ -85,6 +91,7 @@ It looks for what can be deleted, reused or shrunk and ends in a net line count:
 - `lib/format.sh:12-30` — reimplements `printf '%(%Y-%m-%d)T'`. 18 lines gone.
 - `lib/format.sh:44` — helper with one caller, inlined.
 net: -18 lines
+diff: 2 files changed, 45 insertions(+), 12 deletions(-)
 ```
 
 Nothing to cut reads `Lean already.` — the gate accepts either.
@@ -123,6 +130,7 @@ Run `/security-review` and paste what it says:
 ```markdown
 ## Security
 No qualifying findings. The new path handling rejects `..` before the fs call.
+diff: 2 files changed, 45 insertions(+), 12 deletions(-)
 ```
 
 Declare the lens so the gate demands it (see below), then a complete record
@@ -137,6 +145,8 @@ net: -18 lines
 
 ## Security
 No qualifying findings.
+
+diff: 2 files changed, 45 insertions(+), 12 deletions(-)
 ```
 
 ## Adding a review of your own
