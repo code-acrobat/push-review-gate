@@ -36,7 +36,7 @@ it. That is the whole interaction — there is no mode, no flag, no override.
 npm (recommended): add the pin to your opencode config.
 
 ```json
-"plugins": ["@codeacrobat/push-review-gate@0.1.0"]
+"plugins": ["@codeacrobat/push-review-gate@0.1.1"]
 ```
 
 Without a config entry, copy it into the auto-load plugin dir:
@@ -185,7 +185,7 @@ review, an accessibility pass) is one entry away. If the plugin is pinned in
 your config, pass the list right there:
 
 ```json
-"plugins": [["@codeacrobat/push-review-gate@0.1.0", { "sections": ["Review", "Ponytail", "Security"] }]]
+"plugins": [["@codeacrobat/push-review-gate@0.1.1", { "sections": ["Review", "Ponytail", "Security"] }]]
 ```
 
 Without a config entry (the `install.sh` copy), the same list lives in
