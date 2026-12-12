@@ -54,12 +54,13 @@ const record = (dir: string, sha: string, body: string): void => {
 }
 
 // 5. only pushes and pull-request creation are gated
-assert.equal(gateReason("bash", { command: "git push origin HEAD" }), "git push")
+assert.equal(gateReason("bash", { command: "git push origin HEAD" }), "bash")
+assert.equal(gateReason("shell", { command: "git push" }), "shell")
+assert.equal(gateReason("some-mcp_host_run", { command: "cd repo && git push" }), "some-mcp_host_run")
 assert.equal(gateReason("bash", { command: "git status" }), undefined)
-assert.equal(gateReason("some-mcp_host_run", { command: "cd repo && git push" }), "host_run")
+assert.equal(gateReason("edit", { path: "a.md", content: "git push is a command" }), undefined)
 assert.equal(gateReason("forge-mcp_write_pr_create", {}), "pull/merge request create")
 assert.equal(gateReason("github_create_pull_request", {}), "pull/merge request create")
 assert.equal(gateReason("gitlab_create_merge_request", {}), "pull/merge request create")
-assert.equal(gateReason("edit", { command: "git push" }), undefined)
 
 console.log("gate.test.ts: all checks passed")

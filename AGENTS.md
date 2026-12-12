@@ -29,8 +29,9 @@ there is nothing to gate.
 
 ## Triggers
 
-- `bash` whose `command` matches `/\bgit\s+push\b/`;
-- any tool name containing `host_run` whose `command` matches the same;
+- any tool whose argument `command` matches `/\bgit\s+push\b/` — the harness
+  calls that tool `bash`, `shell`, `host_run` or something else, and the name is
+  not a filter (matching on it is how the first version silently missed pushes);
 - any tool name ending in `write_pr_create`, `create_pull_request` or
   `create_merge_request` (forge-agnostic on purpose — no employer- or
   forge-specific tool id belongs in this repo).

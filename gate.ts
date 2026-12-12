@@ -46,8 +46,8 @@ export function checkGate(cwd: string, trigger: string): void {
 
 export function gateReason(tool: string, args: unknown): string | undefined {
   const command = typeof (args as { command?: unknown })?.command === "string" ? (args as { command: string }).command : ""
-  if (tool === "bash" && PUSH.test(command)) return "git push"
-  if (/host_run/.test(tool) && PUSH.test(command)) return "host_run"
+  // Any tool that runs a shell command — harnesses name it bash, shell, host_run, …; the name is the trigger, not a filter.
+  if (PUSH.test(command)) return tool
   // Forge-agnostic: MCP tools that open a PR/MR, whatever the forge calls them.
   if (/(write_pr_create|create_pull_request|create_merge_request)$/.test(tool)) return "pull/merge request create"
   return undefined
