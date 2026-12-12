@@ -6,9 +6,11 @@ export default {
   ...Plugin.define({
     id: "push-review-gate",
     async setup(ctx) {
+      // Config-entry options win over the JSON file: ["pkg", { sections: [...] }].
+      const sections = (ctx.options as { sections?: unknown } | undefined)?.sections
       await ctx.tool.hook("execute.before", (event) => {
         const reason = gateReason(event.tool, event.input)
-        if (reason) checkGate(process.cwd(), reason)
+        if (reason) checkGate(process.cwd(), reason, sections)
       })
     },
   }),

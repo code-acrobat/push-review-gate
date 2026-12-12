@@ -8,7 +8,10 @@ const VERDICT = /(net:\s*-\d+\s*lines|Lean already)/
 const PUSH = /\bgit\s+push\b/
 
 // The sections to require: the standard pair unless the user adds lenses of their own (see README).
-export function requiredSections(): string[] {
+export function requiredSections(override?: unknown): string[] {
+  if (Array.isArray(override) && override.length > 0 && override.every((s) => typeof s === "string" && s.trim() !== "")) {
+    return (override as string[]).map((s) => s.replace(/^#+\s*/, "").trim())
+  }
   const home = process.env.XDG_CONFIG_HOME ?? `${process.env.HOME ?? ""}/.config`
   try {
     const parsed = JSON.parse(fs.readFileSync(path.join(home, "opencode", "push-review-gate.json"), "utf8")) as {
@@ -25,7 +28,7 @@ export function requiredSections(): string[] {
 }
 
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
-export function refusal(cwd: string, sha: string): string | undefined {
+export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): string | undefined {
   const file = path.join(cwd, ".git", "review", `${sha}.md`)
   let text: string
   try {
@@ -33,7 +36,7 @@ export function refusal(cwd: string, sha: string): string | undefined {
   } catch {
     return `the review record ${file} is missing`
   }
-  const sections = requiredSections()
+  const sections = requiredSections(sectionsOverride)
   const lacks = sections.filter((section) => !text.includes(`## ${section}`))
   if (lacks.length > 0) return `${file} lacks ${lacks.map((s) => `'## ${s}'`).join(", ")}`
   if (sections.includes(PONYTAIL) && !VERDICT.test(text)) {
@@ -51,12 +54,12 @@ export function headSha(cwd: string): string | undefined {
 }
 
 // The gate: not a repository, or no commit yet, is nothing to gate.
-export function checkGate(cwd: string, trigger: string): void {
+export function checkGate(cwd: string, trigger: string, sectionsOverride?: unknown): void {
   const sha = headSha(cwd)
   if (!sha) return
-  const why = refusal(cwd, sha)
+  const why = refusal(cwd, sha, sectionsOverride)
   if (why) {
-    const sections = requiredSections()
+    const sections = requiredSections(sectionsOverride)
     const list = sections.map((s) => `'## ${s}'`).join(", ")
     const verdict = sections.includes(PONYTAIL) ? "; the ponytail section ends in 'net: -N lines' or 'Lean already'" : ""
     throw new Error(

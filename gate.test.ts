@@ -99,4 +99,16 @@ function configWith(sections: string[]): void {
   process.env.XDG_CONFIG_HOME = neutral
 }
 
+// 8. config-entry options win over the JSON file
+{
+  const dir = repo()
+  const sha = headSha(dir)!
+  process.env.XDG_CONFIG_HOME = neutral
+  assert.deepEqual(requiredSections(["Review", "Security"]), ["Review", "Security"])
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n")
+  assert.match(refusal(dir, sha, ["Review", "Security"])!, /'## Security'/)
+  record(dir, sha, "## Review\nx\n## Security\nno findings\n")
+  assert.equal(refusal(dir, sha, ["Review", "Security"]), undefined)
+}
+
 console.log("gate.test.ts: all checks passed")
