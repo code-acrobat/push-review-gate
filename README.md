@@ -45,7 +45,8 @@ Without a config entry, copy it into the auto-load plugin dir:
 ./install.sh
 ```
 
-That puts `index.ts` + `gate.ts` into
+That puts `index.ts`, `gate.ts` and the `package.json` that makes the
+directory resolve as a plugin package into
 `~/.config/opencode/plugins/push-review-gate`, which loads in every opencode
 session, sandboxes included. It takes effect in the **next** session — plugins
 load at start, so a session that is already running keeps pushing ungated.

@@ -11,7 +11,7 @@ technical map.
 | `index.ts` | Plugin wiring only: both OpenCode shapes — V1 `server()` returning `"tool.execute.before"`, V2 `Plugin.define` + `ctx.tool.hook("execute.before")` — calling `gateReason` then `checkGate`. |
 | `gate.ts` | The whole decision: `gateReason(tool, args)` and `checkGate(cwd, trigger)`. Deliberately imports nothing from the harness so the test runs under plain Node. |
 | `gate.test.ts` | Assert script, `npm test` (`node --experimental-strip-types`). Covers missing/incomplete/stale records, a good record, non-repos, and the three trigger shapes. |
-| `install.sh` | Copies `index.ts` + `gate.ts` into `~/.config/opencode/plugins/push-review-gate` (auto-load dir). No config entry needed. |
+| `install.sh` | Copies `index.ts`, `gate.ts` and `package.json` into `~/.config/opencode/plugins/push-review-gate`. The directory only loads because opencode resolves a plugin subdirectory as a package — without the `package.json` (`main: ./index.ts`) the directory is discovered and then fails to resolve, silently. |
 | `package.json` | npm `@codeacrobat/push-review-gate`, `main: ./index.ts` (consumers are opencode/bun, not plain Node), `files` ships the two `.ts` only, `publishConfig.access: public`. |
 | `.github/workflows/ci.yml` | push to `main` + PR: `npm test`. |
 | `.github/workflows/release.yml` | tag `v*`: tag = `package.json` version, tests, `npm publish` (`NPM_TOKEN` secret), GitHub release with notes from `CHANGELOG.md`. |
