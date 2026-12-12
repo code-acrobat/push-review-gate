@@ -33,7 +33,12 @@ path** from `git show --name-only --format= <sha>` (substring match, so a findin
 line carries it naturally). A commit with no shortstat (empty, or a merge) has no
 diff-line requirement. Both are anti-memory checks: a record written without
 looking at the commit cannot match — they prove contact with the change, not
-comprehension.
+comprehension. Finally, the change must have been inspected: `index.ts` calls
+`observe()` on every tool call, and `isInspection` marks `.git/review/<sha>.inspected`
+for `git diff|show|blame|log`, a command naming a changed path, or a `read` of one
+(a push command never counts; the file list is cached per sha). The gate refuses
+without the marker; it is a file, so it survives into a later session and dies
+with an amend like the record.
 Both sources are read at check time, so a change needs no reinstall; the V1
 `server()` shape has no options and uses the file.
 `headSha` returns nothing outside a repo or before the first commit — then

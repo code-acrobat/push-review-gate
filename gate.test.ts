@@ -3,7 +3,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { execFileSync } from "node:child_process"
-import { checkGate, gateReason, headSha, refusal, requiredSections } from "./gate.ts"
+import { checkGate, gateReason, headSha, inspected, isInspection, markInspected, refusal, requiredSections } from "./gate.ts"
 
 // No ambient config for the default scenarios.
 const neutral = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
@@ -125,7 +125,26 @@ function configWith(sections: string[]): void {
   record(dir, sha, `## Review\nx\n## Ponytail\nLean already\ndiff: ${stat}\n`)
   assert.match(refusal(dir, sha)!, /does not name 1 changed file/)
   record(dir, sha, `## Review\na.txt: fine\n## Ponytail\nLean already\ndiff: ${stat}\n`)
+  assert.match(refusal(dir, sha)!, /nothing has looked at this change/)
+  markInspected(dir, sha, "test")
   assert.equal(refusal(dir, sha), undefined)
+}
+
+// 10. inspections: a push command never counts, reading the change does
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "prg-insp-"))
+  execFileSync("git", ["init", "-q"], { cwd: dir })
+  fs.writeFileSync(path.join(dir, "b.txt"), "y\n")
+  execFileSync("git", ["add", "."], { cwd: dir })
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "add b"], { cwd: dir })
+  const sha = headSha(dir)!
+  assert.equal(inspected(dir, sha), false)
+  assert.equal(isInspection("shell", { command: "git push origin x" }, dir, sha), undefined)
+  assert.equal(isInspection("shell", { command: "git add b.txt && git commit -m x && git push" }, dir, sha), undefined)
+  assert.equal(isInspection("shell", { command: "git diff HEAD~1" }, dir, sha), "git")
+  assert.equal(isInspection("read", { path: `${dir}/b.txt` }, dir, sha), "read")
+  markInspected(dir, sha, "test")
+  assert.equal(inspected(dir, sha), true)
 }
 
 console.log("gate.test.ts: all checks passed")

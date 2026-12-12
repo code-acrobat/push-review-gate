@@ -39,16 +39,59 @@ export function diffLine(cwd: string, sha: string): string | undefined {
   }
 }
 
+const filesCache = new Map<string, string[]>()
+
 // Every file the commit touches has to be named in the record: a review that never opened the change cannot list its surface.
 export function changedFiles(cwd: string, sha: string): string[] {
+  const key = `${cwd} ${sha}`
+  const hit = filesCache.get(key)
+  if (hit) return hit
   try {
-    return execFileSync("git", ["show", "--name-only", "--format=", sha], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+    const files = execFileSync("git", ["show", "--name-only", "--format=", sha], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line !== "")
+    filesCache.set(key, files)
+    return files
   } catch {
     return []
   }
+}
+
+// The plugin writes this when it sees the session inspect the change; the gate only reads it, so it survives into a later session.
+export function markerPath(cwd: string, sha: string): string {
+  return path.join(cwd, ".git", "review", `${sha}.inspected`)
+}
+
+export function inspected(cwd: string, sha: string): boolean {
+  try {
+    fs.accessSync(markerPath(cwd, sha))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function markInspected(cwd: string, sha: string, what: string): void {
+  try {
+    fs.mkdirSync(path.join(cwd, ".git", "review"), { recursive: true })
+    fs.writeFileSync(markerPath(cwd, sha), `${new Date().toISOString()} ${what}\n`)
+  } catch {
+    // read-only or no repository: the gate reports the missing marker
+  }
+}
+
+// An inspection is a tool call that looks at the diff or at one of the changed files.
+export function isInspection(tool: string, args: unknown, cwd: string, sha: string): string | undefined {
+  const a = (args ?? {}) as { command?: unknown; path?: unknown; filePath?: unknown }
+  const command = typeof a.command === "string" ? a.command : ""
+  if (PUSH.test(command) || /\bgh\s+pr\s+create\b/.test(command)) return undefined
+  const files = changedFiles(cwd, sha)
+  if (/\bgit\b[^|;&]*\b(diff|show|blame|log)\b/.test(command)) return "git"
+  if (command !== "" && files.some((file) => command.includes(file))) return "command"
+  const read = typeof a.path === "string" ? a.path : typeof a.filePath === "string" ? a.filePath : ""
+  if (read !== "" && files.some((file) => read.endsWith(file))) return "read"
+  return undefined
 }
 
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
@@ -73,6 +116,9 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
   const unnamed = changedFiles(cwd, sha).filter((changed) => !text.includes(changed))
   if (unnamed.length > 0) {
     return `${file} does not name ${unnamed.length} changed file(s): ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ", …" : ""}`
+  }
+  if (changedFiles(cwd, sha).length > 0 && !inspected(cwd, sha)) {
+    return `nothing has looked at this change yet — run 'git diff' or read the changed files (the plugin records it)`
   }
   return undefined
 }

@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The change has to have been inspected in the session: the plugin marks
+  `.git/review/<sha>.inspected` when a tool call diffs or reads the changed
+  files, and the gate refuses a push without it. Survives across sessions.
 - The record must name every changed file (`git show --name-only`), not just the
   shortstat: a review that never opened a file cannot list it.
 - Triggers widened: flags between `git` and `push` (`git -c … push`) and
