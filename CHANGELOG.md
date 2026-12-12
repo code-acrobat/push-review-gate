@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.0] - 2026-12-12
 
+### Changed
+
+- npm publication uses trusted publishing (OIDC) with provenance; no
+  `NPM_TOKEN` secret to create, rotate or lose.
+
+
 ### Added
 
 - OpenCode plugin (V1 + V2) that refuses a `git push` (any tool carrying the

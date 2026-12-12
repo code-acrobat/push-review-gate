@@ -5,7 +5,8 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: write      # create the GitHub release
+  id-token: write      # trusted publishing: no NPM_TOKEN
 
 jobs:
   publish:
@@ -16,17 +17,15 @@ jobs:
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - name: version matches the tag
         run: |
           ver="${GITHUB_REF_NAME#v}"
           pkg="$(node -p 'require("./package.json").version')"
           [ "$ver" = "$pkg" ] || { echo "tag $GITHUB_REF_NAME does not match package version $pkg" >&2; exit 1; }
-      - name: test
-        run: npm test
+      - run: npm test
       - name: publish
-        run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance
       - name: create release
         env:
           GH_TOKEN: ${{ github.token }}

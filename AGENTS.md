@@ -71,9 +71,12 @@ in sync when the contract changes — it names the four requirements.
 CI runs it on push/PR; the release workflow runs it again before publishing.
 
 Release: bump `package.json` and `CHANGELOG.md`, commit, `git tag vX.Y.Z`,
-push the tag. The workflow refuses when tag and version disagree. Requires the
-repository secret `NPM_TOKEN` (npm automation token with publish rights for
-`@codeacrobat`).
+push the tag. The workflow refuses when tag and version disagree, then publishes
+with **trusted publishing** (`id-token: write`, `--provenance`) — no token
+secret. One-time setup on npmjs.com: package → Settings → Trusted publisher →
+GitHub Actions, repository `code-acrobat/push-review-gate`, workflow
+`release.yml`, no environment. Until that is saved the publish step answers 401.
+A token would be a short-lived fallback, not the plan.
 
 ## Conventions
 
