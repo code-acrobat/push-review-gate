@@ -147,4 +147,19 @@ function configWith(sections: string[]): void {
   assert.equal(inspected(dir, sha), true)
 }
 
+// 11. a session in a subdirectory uses the repository's record, not a nested .git
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "prg-sub-"))
+  execFileSync("git", ["init", "-q"], { cwd: dir })
+  fs.mkdirSync(path.join(dir, "sub"))
+  fs.writeFileSync(path.join(dir, "sub", "c.txt"), "z\n")
+  execFileSync("git", ["add", "."], { cwd: dir })
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "add c"], { cwd: dir })
+  const sha = headSha(dir)!
+  const sub = path.join(dir, "sub")
+  assert.match(refusal(sub, sha)!, new RegExp(`${dir}/\\.git/review/`))
+  markInspected(sub, sha, "test")
+  assert.equal(inspected(dir, sha), true)
+}
+
 console.log("gate.test.ts: all checks passed")

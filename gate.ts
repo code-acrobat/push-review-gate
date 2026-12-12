@@ -60,7 +60,7 @@ export function changedFiles(cwd: string, sha: string): string[] {
 
 // The plugin writes this when it sees the session inspect the change; the gate only reads it, so it survives into a later session.
 export function markerPath(cwd: string, sha: string): string {
-  return path.join(cwd, ".git", "review", `${sha}.inspected`)
+  return path.join(repoRoot(cwd), ".git", "review", `${sha}.inspected`)
 }
 
 export function inspected(cwd: string, sha: string): boolean {
@@ -74,7 +74,7 @@ export function inspected(cwd: string, sha: string): boolean {
 
 export function markInspected(cwd: string, sha: string, what: string): void {
   try {
-    fs.mkdirSync(path.join(cwd, ".git", "review"), { recursive: true })
+    fs.mkdirSync(path.join(repoRoot(cwd), ".git", "review"), { recursive: true })
     fs.writeFileSync(markerPath(cwd, sha), `${new Date().toISOString()} ${what}\n`)
   } catch {
     // read-only or no repository: the gate reports the missing marker
@@ -96,7 +96,7 @@ export function isInspection(tool: string, args: unknown, cwd: string, sha: stri
 
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
 export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): string | undefined {
-  const file = path.join(cwd, ".git", "review", `${sha}.md`)
+  const file = path.join(repoRoot(cwd), ".git", "review", `${sha}.md`)
   let text: string
   try {
     text = fs.readFileSync(file, "utf8")
@@ -121,6 +121,15 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
     return `nothing has looked at this change yet — run 'git diff' or read the changed files (the plugin records it)`
   }
   return undefined
+}
+
+// The record lives in the commit's repository, not in whatever subdirectory the session sits in.
+export function repoRoot(cwd: string): string {
+  try {
+    return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || cwd
+  } catch {
+    return cwd
+  }
 }
 
 export function headSha(cwd: string): string | undefined {

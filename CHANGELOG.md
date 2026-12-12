@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-12
+
+### Fixed
+
+- The record and its inspection marker resolve to the repository root, so a
+  session started in a subdirectory writes and reads the same record as one at
+  the top — no nested `.git/review` that the gate would never find.
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed
