@@ -8,7 +8,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.0] - 2026-12-12
 
-
 ### Added
 
 - OpenCode plugin (V1 + V2) that refuses a `git push` (any tool carrying the
