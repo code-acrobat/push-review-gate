@@ -47,7 +47,9 @@ Without a config entry, copy it into the auto-load plugin dir:
 
 That puts `index.ts` + `gate.ts` into
 `~/.config/opencode/plugins/push-review-gate`, which loads in every opencode
-session, sandboxes included. Uninstall: `rm -rf` that directory.
+session, sandboxes included. It takes effect in the **next** session — plugins
+load at start, so a session that is already running keeps pushing ungated.
+Uninstall: `rm -rf` that directory.
 
 Per-project alternative: copy this directory into the project as
 `.opencode/plugins/push-review-gate/`; no `package.json` needed.
