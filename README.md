@@ -172,7 +172,10 @@ Stated so nobody trusts it further than it goes:
   harness or a direct API call is not gated (pair it with a `pre-push` hook if
   your workspace can install one);
 - the verdict is not checked for honesty: the gate proves the record exists for
-  that commit, not that the reviews were any good.
+  that commit, not that the reviews were any good. An agent can satisfy it by
+  writing the file without reviewing — that is a process violation, and no
+  file-shaped check can detect it; it has happened once here, and the only fix
+  is doing the work before writing the record.
 
 ## License
 

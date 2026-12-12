@@ -64,7 +64,7 @@ export function checkGate(cwd: string, trigger: string, sectionsOverride?: unkno
     const verdict = sections.includes(PONYTAIL) ? "; the ponytail section ends in 'net: -N lines' or 'Lean already'" : ""
     throw new Error(
       `push-review-gate: ${why} for ${sha} (trigger: ${trigger}). ` +
-        `Do the reviews, then write .git/review/${sha}.md with ${list}${verdict}. The file lives in .git, so it is never pushed.`,
+        `Do the reviews first, then write .git/review/${sha}.md with ${list}${verdict}. The record is the trace of the reviews, not a substitute for them; it lives in .git, so it is never pushed.`,
     )
   }
 }

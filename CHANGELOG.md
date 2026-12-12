@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Refusal and README say it plainly: the record is the trace of the reviews,
+  not a substitute — a written-but-unreviewed record is a process violation the
+  gate cannot detect.
+
 - README: one worked example per section — the builtin review prompt, the
   ponytail-review skill, and a personal security-review command — plus a
   complete record.
