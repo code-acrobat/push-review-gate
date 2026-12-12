@@ -60,10 +60,11 @@ would still be bypassable and would add false refusals.
 
 ## Companion rule
 
-The README recommends a global `~/.config/opencode/AGENTS.md` (the review rule +
-the record contract) because that file loads in every session; the plugin alone
-cannot explain itself outside a workspace. Keep the README block and that rule
-in sync when the contract changes — it names the four requirements.
+The README recommends a global `~/.config/opencode/AGENTS.md` (the review rule,
+the record contract and the privacy rule) because that file loads in every
+session; the plugin alone cannot explain itself outside a workspace. Keep the
+README block and that rule in sync when the contract changes — it names the four
+requirements and the four lenses.
 
 ## Tests and release
 

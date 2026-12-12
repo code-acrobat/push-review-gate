@@ -172,11 +172,32 @@ Applies to every session, scratch directories included.
   was inspected (`git diff`, or reading the files) — look first, write second.
 - The record is the trace, not a substitute: never write it from memory; if you
   skipped a review, say so.
-- Do the review; do not hunt for a slash command that performs it.
+- The lenses in force are the plugin entry's `sections`; a lens may have a command
+  in your config — follow its instructions.
+- Privacy lens: a repository for one employer or customer mentions no other's
+  internals; a public repository mentions no internals at all — generalize or
+  anonymize what an internal source contributed, and use invented test data.
 ```
 
 Without it, a session outside your workspace (a scratch repo, a `/tmp` test) has
 no reason to review and meets the gate as an obstacle instead of a reminder.
+
+### `## Privacy` — what the change carries across boundaries
+
+A privacy lens, not a compliance form: does this diff carry detail from somewhere
+it does not belong?
+
+```markdown
+## Privacy
+No cross-context data. The error message was generalized; the fixture uses
+invented names (acme-style), no customer or incident data copied.
+```
+
+What to look for: identifiers and hostnames from another employer or customer, a
+ticket id pasted from an internal tracker, test fixtures that mirror real data,
+screenshots and logs that name people. In a public repository: none of it, ever —
+generalize or anonymize what an internal source contributed, and shrink a fixture
+to the fields the test needs.
 
 ## Adding a review of your own
 
