@@ -33,10 +33,12 @@ it. That is the whole interaction — there is no mode, no flag, no override.
 
 ## Install
 
-npm (recommended): add the pin to your opencode config.
+npm (recommended): add the pin to your opencode config. The entry is a string,
+or an object when you pass options — a `[package, options]` array is the
+deprecated V1 shape and V2 drops it silently:
 
 ```json
-"plugins": ["@codeacrobat/push-review-gate@0.1.1"]
+"plugins": ["@codeacrobat/push-review-gate@0.1.6"]
 ```
 
 Without a config entry, copy it into the auto-load plugin dir:
@@ -48,9 +50,8 @@ Without a config entry, copy it into the auto-load plugin dir:
 That puts `index.ts`, `gate.ts` and the `package.json` that makes the
 directory resolve as a plugin package into
 `~/.config/opencode/plugins/push-review-gate`, which loads in every opencode
-session, sandboxes included. It takes effect in the **next** session — plugins
-load at start, so a session that is already running keeps pushing ungated.
-Uninstall: `rm -rf` that directory.
+session, sandboxes included. It loads at startup and on a config reload — a push
+made before it loaded is ungated. Uninstall: `rm -rf` that directory.
 
 Per-project alternative: copy this directory into the project as
 `.opencode/plugins/push-review-gate/`; no `package.json` needed.
@@ -206,7 +207,12 @@ review, an accessibility pass) is one entry away. If the plugin is pinned in
 your config, pass the list right there:
 
 ```json
-"plugins": [["@codeacrobat/push-review-gate@0.1.1", { "sections": ["Review", "Ponytail", "Security"] }]]
+"plugins": [
+  {
+    "package": "@codeacrobat/push-review-gate@0.1.6",
+    "options": { "sections": ["Review", "Ponytail", "Security"] }
+  }
+]
 ```
 
 Without a config entry (the `install.sh` copy), the same list lives in

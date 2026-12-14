@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-14
+
+### Fixed
+
+- The gate read its repository from the server's `process.cwd()`, not from the
+  tool call. A session started in a directory that is not a repository (a
+  workspace holding checkouts, for example) therefore never gated anything:
+  `git push` and `gh pr create` went through unreviewed. It now resolves the
+  call's directory — `workdir`/`cwd`, a leading `cd <dir>`, else the session
+  location.
+
+### Changed
+
+- The README and `AGENTS.md` document the V2 options shape
+  (`{"package": …, "options": {"sections": […]}}`); the `[package, options]`
+  array is the deprecated V1 form, which V2 drops silently — following the old
+  example left the plugin unloaded.
+
 ## [0.1.5] - 2026-12-12
 
 ### Added
