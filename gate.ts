@@ -184,6 +184,22 @@ export function headSha(cwd: string): string | undefined {
   }
 }
 
+// The call's directory: workdir/cwd, a leading `cd <dir>`, else the session location — never the server's process.cwd() (no repo there).
+export function callDir(location: string | undefined, args: unknown): string {
+  const a = (args ?? {}) as { workdir?: unknown; cwd?: unknown; command?: unknown }
+  const explicit = [a.workdir, a.cwd].find((v): v is string => typeof v === "string" && v.trim() !== "")
+  if (explicit) return path.resolve(location ?? process.cwd(), explicit)
+  const command = typeof a.command === "string" ? a.command : ""
+  const cd = /(?:^|[;&]\s*)cd\s+("[^"]+"|'[^']+'|[^\s;&|]+)\s*(?:&&|;|\|\|)/.exec(command)
+  if (cd) {
+    const home = process.env.HOME ?? ""
+    const dir = cd[1].replace(/^["']|["']$/g, "")
+    const expanded = dir === "~" ? home : dir.startsWith("~/") ? path.join(home, dir.slice(2)) : dir
+    if (expanded !== "") return path.resolve(location ?? process.cwd(), expanded)
+  }
+  return location ?? process.cwd()
+}
+
 // The gate: not a repository, or no commit yet, is nothing to gate.
 export function checkGate(cwd: string, trigger: string, sectionsOverride?: unknown): void {
   const sha = headSha(cwd)

@@ -21,12 +21,15 @@ technical map.
 ## Contract
 
 `.git/review/<sha>.md`, sha from `git rev-parse HEAD` in the tool call's cwd.
+`callDir` resolves that directory from the call's `workdir`/`cwd`, a leading
+`cd <dir>` in the command, else the session location — never the server's own
+`process.cwd()`, which is no repository and left the gate silently inert.
 Inside `.git` on purpose: never pushed, and an amend changes the sha so a stale
 record cannot be reused. `reviewDir()` falls back to `<repo>/.review` when
 `.git/review` is not writable (read-only `.git` mounts); the fallback is refused
 until `git check-ignore .review` passes, because a committed record would be
 pushed. Marker and record always live in the same directory. Required sections, in precedence order: the V2 config-entry options
-(`ctx.options.sections`, i.e. `["pkg", {sections: [...]}]`), then
+(`ctx.options.sections`, i.e. `{"package": "…", "options": {"sections": [...]}}`), then
 `<config>/opencode/push-review-gate.json` (`{"sections": [...]}`), then the
 default `Review` + `Ponytail`. Entries may carry a leading `##`. The verdict
 `net: -N lines|Lean already` is required only while `Ponytail` is in the list.
@@ -59,7 +62,9 @@ there is nothing to gate.
 
 Textual matching is a deliberate limit, not an oversight: this is a
 forgetfulness gate, not a sandbox. Do not turn it into a shell parser; a parser
-would still be bypassable and would add false refusals.
+would still be bypassable and would add false refusals. The same holds for
+`callDir`'s `cd`: it reads a literal path, so `cd "$var"` or a helper function
+resolves to nothing — harnesses should pass `workdir`, which always wins.
 
 ## Companion rule
 

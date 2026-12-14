@@ -3,7 +3,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { execFileSync } from "node:child_process"
-import { checkGate, fallbackIgnored, gateReason, headSha, inspected, isInspection, markInspected, refusal, requiredSections } from "./gate.ts"
+import { callDir, checkGate, fallbackIgnored, gateReason, headSha, inspected, isInspection, markInspected, refusal, requiredSections } from "./gate.ts"
 
 // No ambient config for the default scenarios.
 const neutral = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
@@ -181,6 +181,19 @@ function configWith(sections: string[]): void {
   assert.match(fs.readFileSync(path.join(dir, ".review", `${sha}.inspected`), "utf8"), /test/)
 
   fs.chmodSync(rd, 0o700)
+}
+
+// The call's directory decides which repository the gate reads: a session whose location is no repo must still find the one the command works in.
+{
+  const home = process.env.HOME ?? ""
+  assert.equal(callDir("/w", { workdir: "/w/lib" }), "/w/lib")
+  assert.equal(callDir("/w", { cwd: "app" }), path.resolve("/w", "app"))
+  assert.equal(callDir("/w", { command: "cd /w/lib && git push" }), "/w/lib")
+  assert.equal(callDir("/w", { command: "cd 'sp ace' && git push" }), path.resolve("/w", "sp ace"))
+  assert.equal(callDir("/w", { command: "cd ~/repo && git push" }), path.join(home, "repo"))
+  assert.equal(callDir("/w", { command: "cd repo1; git status" }), path.resolve("/w", "repo1"))
+  assert.equal(callDir("/w", { command: "git push" }), "/w")
+  assert.equal(callDir(undefined, { command: "git diff" }), process.cwd())
 }
 
 console.log("gate.test.ts: all checks passed")

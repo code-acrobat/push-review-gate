@@ -1,6 +1,6 @@
 {
   "name": "@codeacrobat/push-review-gate",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "OpenCode plugin: refuse a push until .git/review/<sha>.md records both reviews for the commit being pushed",
   "license": "MIT",
   "author": "Joerg Meltzer",
