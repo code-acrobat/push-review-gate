@@ -3,7 +3,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { execFileSync } from "node:child_process"
-import { callDir, checkGate, fallbackIgnored, gateReason, headSha, inspected, isInspection, markInspected, refusal, requiredSections } from "./gate.ts"
+import { callDir, changedFiles, checkGate, diffLine, fallbackIgnored, gateReason, hasSection, headSha, inspected, isInspection, isPush, markInspected, namesFile, pushBase, refusal, requiredSections } from "./gate.ts"
 
 // No ambient config for the default scenarios.
 const neutral = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
@@ -194,6 +194,56 @@ function configWith(sections: string[]): void {
   assert.equal(callDir("/w", { command: "cd repo1; git status" }), path.resolve("/w", "repo1"))
   assert.equal(callDir("/w", { command: "git push" }), "/w")
   assert.equal(callDir(undefined, { command: "git diff" }), process.cwd())
+}
+
+// Feedback from the Claude port: heading lines not substrings, paths as their own tokens, a push not a mention, the whole branch not just its tip.
+{
+  const dir = repo()
+  const sha = headSha(dir)!
+  record(dir, sha, "## Reviewer notes\nnothing to see\n\n## Ponytail\nLean already\n")
+  assert.match(refusal(dir, sha)!, /lacks '## Review'/)
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n")
+  assert.equal(hasSection("## Review\nx", "Review"), true)
+  assert.equal(hasSection("## Reviewer notes", "Review"), false)
+  assert.equal(hasSection("text ## Review", "Review"), false)
+  assert.equal(namesFile("files: src/a.ts", "a.ts"), true)
+  assert.equal(namesFile("files: data.ts", "a.ts"), false)
+  assert.equal(namesFile("files: src/a.ts,", "a.ts"), true)
+
+  assert.equal(isPush("git push"), true)
+  assert.equal(isPush("git -C /x push --dry-run"), true)
+  assert.equal(isPush("env git push origin main"), true)
+  assert.equal(isPush("timeout 30 git push"), true)
+  assert.equal(isPush("bash -c 'git push'"), true)
+  assert.equal(isPush("git commit -m 'fix push'"), false)
+  assert.equal(isPush("git log --grep=push"), false)
+  assert.equal(isPush("git branch push-fix"), false)
+  assert.equal(isPush("git push helper:main"), true)
+}
+
+// A branch is gated as a whole: the merge base against the upstream decides what the record must cover.
+{
+  const dir = repo()
+  fs.writeFileSync(path.join(dir, "a.txt"), "a\n")
+  execFileSync("git", ["add", "a.txt"], { cwd: dir })
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "a"], { cwd: dir })
+  fs.writeFileSync(path.join(dir, "b.txt"), "b\n")
+  execFileSync("git", ["add", "b.txt"], { cwd: dir })
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "b"], { cwd: dir })
+  execFileSync("git", ["update-ref", "refs/remotes/origin/main", "HEAD~2"], { cwd: dir })
+
+  const sha = headSha(dir)!
+  assert.equal(pushBase(dir, sha), execFileSync("git", ["rev-parse", "HEAD~2"], { cwd: dir, encoding: "utf8" }).trim())
+  assert.match(diffLine(dir, sha)!, /2 files changed, 2 insertions/)
+  assert.deepEqual(changedFiles(dir, sha).sort(), ["a.txt", "b.txt"])
+
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\ndiff: 2 files changed, 2 insertions(+)\nfiles: a.txt\n")
+  assert.match(refusal(dir, sha)!, /does not name 1 changed file/)
+  assert.equal(isInspection("shell", { command: "echo xb.txt" }, dir, sha), undefined)
+  assert.equal(isInspection("shell", { command: "cat b.txt" }, dir, sha), "command")
+  assert.equal(isInspection("shell", { command: "git show HEAD" }, dir, sha), "git")
+  assert.equal(isInspection("read", { path: path.join(dir, "b.txt") }, dir, sha), "read")
+  assert.equal(isInspection("read", { path: path.join(dir, "xb.txt") }, dir, sha), undefined)
 }
 
 console.log("gate.test.ts: all checks passed")

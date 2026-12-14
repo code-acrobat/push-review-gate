@@ -5,7 +5,32 @@ import { execFileSync } from "node:child_process"
 const DEFAULT_SECTIONS = ["Review", "Ponytail"]
 const PONYTAIL = "Ponytail"
 const VERDICT = /(net:\s*-\d+\s*lines|Lean already)/
-const PUSH = /\bgit\b[^|;&]*\bpush\b/
+const GIT_VALUE_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"])
+const PR_CREATE = /\bgh\s+pr\s+create\b/
+
+// Every git subcommand in the command, so `git commit -m "fix push"` is not a push and `git log --grep=diff` is not an inspection.
+function gitSubs(command: string): string[] {
+  const words = command.replace(/["'`]/g, " ").split(/[\s;|&()<>]+/).filter((w) => w !== "")
+  const subs: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] !== "git") continue
+    for (let j = i + 1; j < words.length; j++) {
+      const w = words[j]
+      if (GIT_VALUE_FLAGS.has(w)) {
+        j++
+        continue
+      }
+      if (w.startsWith("-")) continue
+      subs.push(w)
+      break
+    }
+  }
+  return subs
+}
+
+export function isPush(command: string): boolean {
+  return gitSubs(command).includes("push")
+}
 
 // The sections to require: the standard pair unless the user adds lenses of their own (see README).
 export function requiredSections(override?: unknown): string[] {
@@ -27,10 +52,25 @@ export function requiredSections(override?: unknown): string[] {
   return DEFAULT_SECTIONS
 }
 
+// What the push carries: the merge base against the upstream or the remote default, so a multi-commit branch is gated as a whole.
+export function pushBase(cwd: string, sha: string): string | undefined {
+  for (const ref of ["@{upstream}", "origin/HEAD", "origin/main", "origin/master"]) {
+    try {
+      const found = execFileSync("git", ["merge-base", "HEAD", ref], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+      if (found && found !== sha) return found
+    } catch {
+      // no such ref: try the next one
+    }
+  }
+  return undefined
+}
+
 // The commit's shortstat, so the record has to name what was actually reviewed instead of being written from memory.
 export function diffLine(cwd: string, sha: string): string | undefined {
+  const base = pushBase(cwd, sha)
+  const args = base ? ["diff", "--shortstat", `${base}..${sha}`] : ["show", "--shortstat", "--format=", sha]
   try {
-    const stat = execFileSync("git", ["show", "--shortstat", "--format=", sha], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+    const stat = execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
       .trim()
       .replace(/\s+/g, " ")
     return stat || undefined
@@ -41,13 +81,15 @@ export function diffLine(cwd: string, sha: string): string | undefined {
 
 const filesCache = new Map<string, string[]>()
 
-// Every file the commit touches has to be named in the record: a review that never opened the change cannot list its surface.
+// Every file the push touches has to be named in the record: a review that never opened the change cannot list its surface.
 export function changedFiles(cwd: string, sha: string): string[] {
-  const key = `${cwd} ${sha}`
+  const base = pushBase(cwd, sha)
+  const key = `${cwd} ${sha} ${base ?? "-"}`
   const hit = filesCache.get(key)
   if (hit) return hit
+  const args = base ? ["diff", "--name-only", `${base}..${sha}`] : ["show", "--name-only", "--format=", sha]
   try {
-    const files = execFileSync("git", ["show", "--name-only", "--format=", sha], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+    const files = execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line !== "")
@@ -113,16 +155,33 @@ export function markInspected(cwd: string, sha: string, what: string): void {
   }
 }
 
+// A heading line, not the word: `## Reviewer notes` must not satisfy `## Review`.
+export function hasSection(text: string, section: string): boolean {
+  const escaped = section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`^##[ \\t]+${escaped}\\b`, "m").test(text)
+}
+
+// A path as its own token: `data.ts` must not satisfy a changed `a.ts`.
+export function namesFile(text: string, file: string): boolean {
+  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`(^|[\\s\`'\"/])${escaped}($|[\\s\`'\",:)])`, "m").test(text)
+}
+
 // An inspection is a tool call that looks at the diff or at one of the changed files.
 export function isInspection(tool: string, args: unknown, cwd: string, sha: string): string | undefined {
   const a = (args ?? {}) as { command?: unknown; path?: unknown; filePath?: unknown }
   const command = typeof a.command === "string" ? a.command : ""
-  if (PUSH.test(command) || /\bgh\s+pr\s+create\b/.test(command)) return undefined
+  if (isPush(command) || PR_CREATE.test(command)) return undefined
+  const subs = gitSubs(command)
+  if (subs.some((s) => s === "diff" || s === "show" || s === "blame" || s === "log")) return "git"
   const files = changedFiles(cwd, sha)
-  if (/\bgit\b[^|;&]*\b(diff|show|blame|log)\b/.test(command)) return "git"
-  if (command !== "" && files.some((file) => command.includes(file))) return "command"
+  if (command !== "" && files.some((file) => namesFile(command, file))) return "command"
   const read = typeof a.path === "string" ? a.path : typeof a.filePath === "string" ? a.filePath : ""
-  if (read !== "" && files.some((file) => read.endsWith(file))) return "read"
+  if (read !== "") {
+    const root = repoRoot(cwd)
+    const absolute = path.resolve(cwd, read)
+    if (files.some((file) => path.resolve(root, file) === absolute)) return "read"
+  }
   return undefined
 }
 
@@ -142,7 +201,7 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
     return `the review record ${file} is missing`
   }
   const sections = requiredSections(sectionsOverride)
-  const lacks = sections.filter((section) => !text.includes(`## ${section}`))
+  const lacks = sections.filter((section) => !hasSection(text, section))
   if (lacks.length > 0) return `${file} lacks ${lacks.map((s) => `'## ${s}'`).join(", ")}`
   if (sections.includes(PONYTAIL) && !VERDICT.test(text)) {
     return `${file} has no ponytail verdict ('net: -N lines' or 'Lean already')`
@@ -151,7 +210,7 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
   if (stat && !text.replace(/\s+/g, " ").includes(`diff: ${stat}`)) {
     return `${file} has no 'diff: ${stat}' line naming what the reviews covered`
   }
-  const unnamed = changedFiles(cwd, sha).filter((changed) => !text.includes(changed))
+  const unnamed = changedFiles(cwd, sha).filter((changed) => !namesFile(text, changed))
   if (unnamed.length > 0) {
     return `${file} does not name ${unnamed.length} changed file(s): ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ", …" : ""}`
   }
@@ -219,7 +278,7 @@ export function checkGate(cwd: string, trigger: string, sectionsOverride?: unkno
 export function gateReason(tool: string, args: unknown): string | undefined {
   const command = typeof (args as { command?: unknown })?.command === "string" ? (args as { command: string }).command : ""
   // Any tool that runs a shell command — harnesses name it bash, shell, host_run, …; the name is the trigger, not a filter.
-  if (PUSH.test(command) || /\bgh\s+pr\s+create\b/.test(command)) return tool
+  if (isPush(command) || PR_CREATE.test(command)) return tool
   // Forge-agnostic: MCP tools that open a PR/MR, whatever the forge calls them.
   if (/(write_pr_create|create_pull_request|create_merge_request)$/.test(tool)) return "pull/merge request create"
   return undefined

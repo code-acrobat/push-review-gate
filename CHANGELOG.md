@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-14
+
+### Fixed
+
+- Section headings had to be lines: `refusal()` used a substring match, so a
+  record carrying only `## Reviewer notes` satisfied `## Review`, and the word in
+  prose or a quoted instruction counted too.
+- The push trigger fired on commands that merely mention the word:
+  `git commit -m 'fix push'`, `git log --grep=push` and `git branch push-fix` were
+  refused as pushes. It now reads the subcommand after `git` — skipping value
+  flags — so wrapped forms (`env git push`, `bash -c 'git push'`) still match.
+- A changed `a.ts` counted as named when the record mentioned `data.ts`, and a
+  `Read` of `xb.txt` marked the change as inspected. Paths now match as their own
+  token, reads by resolved path, and a command that only contains the path inside
+  another word no longer sets the marker.
+- A branch with several commits was gated on its tip only: the `diff:` line and
+  the named files came from `git show HEAD`. Both now cover the pushed range
+  against the merge base (upstream, else `origin/HEAD`, `origin/main`,
+  `origin/master`), falling back to the single commit when no base is known.
+
+Reported from a Claude Code port of the gate that hit each case while reading the
+source; each one now has a test.
+
 ## [0.1.6] - 2026-12-14
 
 ### Fixed

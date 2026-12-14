@@ -33,16 +33,21 @@ pushed. Marker and record always live in the same directory. Required sections, 
 `<config>/opencode/push-review-gate.json` (`{"sections": [...]}`), then the
 default `Review` + `Ponytail`. Entries may carry a leading `##`. The verdict
 `net: -N lines|Lean already` is required only while `Ponytail` is in the list.
-The record must also contain a `diff: <shortstat>` line equal to
-`git show --shortstat --format= <sha>` (whitespace-collapsed) and **name every
-path** from `git show --name-only --format= <sha>` (substring match, so a finding
-line carries it naturally). A commit with no shortstat (empty, or a merge) has no
-diff-line requirement. Both are anti-memory checks: a record written without
+The record must also contain a `diff: <shortstat>` line equal to the change's
+shortstat (whitespace-collapsed) and **name every path** in it. The change is the
+pushed range when a base ref is known — `git diff --shortstat <merge-base>..<sha>`
+against the upstream, else `origin/HEAD`, `origin/main`, `origin/master` — and the
+commit itself otherwise (`git show --shortstat --format= <sha>`), so a branch is
+gated as a whole, not only its tip. Paths match as their own token, and section
+headings as lines (`^## <name>`; `## Reviewer notes` is not `## Review`). A change
+with no shortstat (an empty commit, a merge) has no diff-line requirement. Both
+are anti-memory checks: a record written without
 looking at the commit cannot match — they prove contact with the change, not
 comprehension. Finally, the change must have been inspected: `index.ts` calls
 `observe()` on every tool call, and `isInspection` marks `.git/review/<sha>.inspected`
-for `git diff|show|blame|log`, a command naming a changed path, or a `read` of one
-(a push command never counts; the file list is cached per sha). The gate refuses
+for `git diff|show|blame|log`, a command naming a changed path as its own token, or
+a `read` resolving to one (a push command never counts; the file list is cached
+per sha). The gate refuses
 without the marker; it is a file, so it survives into a later session and dies
 with an amend like the record.
 Both sources are read at check time, so a change needs no reinstall; the V1
@@ -52,10 +57,14 @@ there is nothing to gate.
 
 ## Triggers
 
-- any tool whose argument `command` matches `/\bgit\b[^|;&]*\bpush\b/` (flags
-  between `git` and `push` included) or contains `gh pr create` — the harness
-  calls that tool `bash`, `shell`, `host_run` or something else, and the name is
-  not a filter (matching on it is how the first version silently missed pushes);
+- any tool whose argument `command` carries a `git` whose first subcommand is
+  `push` — value flags (`-C <dir>`, `-c k=v`, `--git-dir`, …) are skipped, and the
+  words are split on shell separators, so `env git push`, `timeout 30 git push`
+  and `bash -c 'git push'` all match while `git commit -m 'fix push'`,
+  `git log --grep=push` and `git branch push-fix` do not — or contains
+  `gh pr create` — the harness calls that tool `bash`, `shell`, `host_run` or
+  something else, and the name is not a filter (matching on it is how the first
+  version silently missed pushes);
 - any tool name ending in `write_pr_create`, `create_pull_request` or
   `create_merge_request` (forge-agnostic on purpose — no employer- or
   forge-specific tool id belongs in this repo).
