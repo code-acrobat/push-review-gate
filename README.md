@@ -62,10 +62,16 @@ The gate reads a file; it never sees the reviews. Each section below is produced
 by the review you run — paste its result under that heading in
 `.git/review/<sha>.md`.
 
-The record also carries the commit's shortstat as a `diff:` line — the gate
-computes it from the commit and refuses a record whose line does not match. That
-is what catches a record written from memory instead of from the diff (it has
-happened): `git show --shortstat --format= HEAD` prints the line to paste.
+The record also carries the change's shortstat as a `diff:` line — the gate
+computes it and refuses a record whose line does not match. That is what catches
+a record written from memory instead of from the diff (it has happened). For a
+single commit `git show --shortstat --format= HEAD` prints the line; for a branch
+the gate measures the pushed range, `git diff --shortstat <merge-base>..HEAD`
+(merge base against the upstream, else `origin/HEAD`, `origin/main`,
+`origin/master`), and the refusal names the line it expects.
+
+Section headings are lines: `## Review` matches, `## Reviewer notes` does not,
+and the word inside prose does not count either.
 
 ### `## Review` — a correctness pass
 
@@ -167,8 +173,9 @@ Applies to every session, scratch directories included.
 - Review the diff — a correctness/robustness pass, then the ponytail review — fix
   what they find, repeat until an iteration finds nothing.
 - Then write `.git/review/<HEAD>.md`: `## Review`, `## Ponytail` and the verdict
-  (`net: -N lines` or `Lean already`), a `diff:` line with
-  `git show --shortstat --format= HEAD`, and every changed file named.
+  (`net: -N lines` or `Lean already`) as heading lines, a `diff:` line with the
+  change's shortstat (`git show --shortstat --format= HEAD`, or the pushed range
+  on a branch), and every changed file named as its own path.
 - `push-review-gate` refuses a push without that record, and only once the change
   was inspected (`git diff`, or reading the files) — look first, write second.
 - The record is the trace, not a substitute: never write it from memory; if you
