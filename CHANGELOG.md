@@ -4,7 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- Review evidence: the gate refuses a record until `<sha>.reviewed` exists under
+  the review directory. The plugin writes it when a completed review tool call
+  (`reviewTools`, default `task`, `subagent`, `delegate`) carries a
+  `review-gate: <Section>` marker; a review command can write it from its prelude.
+  Hand-written records alone no longer pass, so existing records need a fresh
+  review run after upgrading.
 
 ## [0.1.7] - 2026-12-14
 

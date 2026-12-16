@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { callDir, checkGate, gateReason, headSha, isInspection, markInspected } from "./gate.ts"
+import { callDir, checkGate, gateReason, headSha, isInspection, markInspected, recordReviewRun } from "./gate.ts"
 
 // An inspection seen here is evidence the gate can read later; a push command never counts.
 function observe(tool: string, args: unknown, cwd: string): void {
@@ -15,12 +15,19 @@ export default {
     id: "push-review-gate",
     async setup(ctx) {
       // Config-entry options win over the JSON file: {"package": …, "options": {"sections": [...]}}.
-      const sections = (ctx.options as { sections?: unknown } | undefined)?.sections
+      const options = (ctx.options ?? {}) as { sections?: unknown; reviewTools?: unknown }
+      const sections = options.sections
+      const tools = options.reviewTools
       await ctx.tool.hook("execute.before", (event) => {
         const dir = callDir(ctx.location?.directory, event.input)
         observe(event.tool, event.input, dir)
         const reason = gateReason(event.tool, event.input)
         if (reason) checkGate(dir, reason, sections)
+      })
+      await ctx.tool.hook("execute.after", (event) => {
+        if (event.status !== "completed") return
+        const dir = callDir(ctx.location?.directory, event.input)
+        recordReviewRun(dir, event.tool, event.input, sections, tools)
       })
     },
   }),
@@ -35,6 +42,11 @@ export default {
         observe(input.tool, output.args, dir)
         const reason = gateReason(input.tool, output.args)
         if (reason) checkGate(dir, reason)
+      },
+      "tool.execute.after": async (input: { tool: string; args?: unknown }) => {
+        if (input.args === undefined) return
+        const dir = callDir(undefined, input.args)
+        recordReviewRun(dir, input.tool, input.args)
       },
     }
   },

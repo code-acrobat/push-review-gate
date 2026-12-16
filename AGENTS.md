@@ -8,8 +8,8 @@ technical map.
 
 | File | Role |
 |------|------|
-| `index.ts` | Plugin wiring only: both OpenCode shapes — V1 `server()` returning `"tool.execute.before"`, V2 `Plugin.define` + `ctx.tool.hook("execute.before")` — calling `gateReason` then `checkGate`. |
-| `gate.ts` | The whole decision: `gateReason(tool, args)` and `checkGate(cwd, trigger)`. Deliberately imports nothing from the harness so the test runs under plain Node. |
+| `index.ts` | Plugin wiring only: both OpenCode shapes — V1 `server()` with tool before/after hooks, V2 `Plugin.define` with `ctx.tool.hook("execute.before"/"execute.after")` — inspection/review markers and `gateReason` then `checkGate`. |
+| `gate.ts` | The whole decision: `gateReason(tool, args)`, `checkGate(cwd, trigger)`, inspection and review-evidence markers. Deliberately imports nothing from the harness so the test runs under plain Node. |
 | `gate.test.ts` | Assert script, `npm test` (`node --experimental-strip-types`). Covers missing/incomplete/stale records, a good record, non-repos, and the three trigger shapes. |
 | `install.sh` | Copies `index.ts`, `gate.ts` and `package.json` into `~/.config/opencode/plugins/push-review-gate`. The directory only loads because opencode resolves a plugin subdirectory as a package — without the `package.json` (`main: ./index.ts`) the directory is discovered and then fails to resolve, silently. |
 | `package.json` | npm `@codeacrobat/push-review-gate`, `main: ./index.ts` (consumers are opencode/bun, not plain Node), `files` ships the two `.ts` only, `publishConfig.access: public`. |
@@ -33,7 +33,11 @@ pushed. Marker and record always live in the same directory. Required sections, 
 `<config>/opencode/push-review-gate.json` (`{"sections": [...]}`), then the
 default `Review` + `Ponytail`. Entries may carry a leading `##`. The verdict
 `net: -N lines|Lean already` is required only while `Ponytail` is in the list.
-The record must also contain a `diff: <shortstat>` line equal to the change's
+Before the record is checked, the gate requires review evidence for the sha:
+`<reviewDir>/<sha>.reviewed`, written by `markReviewed` when the plugin observes a
+completed review tool call (`reviewTools` option/config, default `task`, `subagent`,
+`delegate`; arguments carrying `review-gate: <Section>`) or by a review command
+prelude. The record must also contain a `diff: <shortstat>` line equal to the change's
 shortstat (whitespace-collapsed) and **name every path** in it. The change is the
 pushed range when a base ref is known — `git diff --shortstat <merge-base>..<sha>`
 against the upstream, else `origin/HEAD`, `origin/main`, `origin/master` — and the

@@ -3,6 +3,7 @@ import * as path from "node:path"
 import { execFileSync } from "node:child_process"
 
 const DEFAULT_SECTIONS = ["Review", "Ponytail"]
+const DEFAULT_REVIEW_TOOLS = ["task", "subagent", "delegate"]
 const PONYTAIL = "Ponytail"
 const VERDICT = /(net:\s*-\d+\s*lines|Lean already)/
 const GIT_VALUE_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path"])
@@ -33,23 +34,69 @@ export function isPush(command: string): boolean {
 }
 
 // The sections to require: the standard pair unless the user adds lenses of their own (see README).
-export function requiredSections(override?: unknown): string[] {
+function configList(override: unknown, key: string, normalize: (value: string) => string, fallback: string[]): string[] {
   if (Array.isArray(override) && override.length > 0 && override.every((s) => typeof s === "string" && s.trim() !== "")) {
-    return (override as string[]).map((s) => s.replace(/^#+\s*/, "").trim())
+    return (override as string[]).map(normalize)
   }
   const home = process.env.XDG_CONFIG_HOME ?? `${process.env.HOME ?? ""}/.config`
   try {
-    const parsed = JSON.parse(fs.readFileSync(path.join(home, "opencode", "push-review-gate.json"), "utf8")) as {
-      sections?: unknown
-    }
-    const sections = parsed?.sections
-    if (Array.isArray(sections) && sections.length > 0 && sections.every((s) => typeof s === "string" && s.trim() !== "")) {
-      return sections.map((s) => (s as string).replace(/^#+\s*/, "").trim())
+    const parsed = JSON.parse(fs.readFileSync(path.join(home, "opencode", "push-review-gate.json"), "utf8")) as Record<string, unknown>
+    const list = parsed?.[key]
+    if (Array.isArray(list) && list.length > 0 && list.every((s) => typeof s === "string" && s.trim() !== "")) {
+      return (list as string[]).map(normalize)
     }
   } catch {
-    // no config, or unreadable: the standard pair
+    // no config, or unreadable: the default
   }
-  return DEFAULT_SECTIONS
+  return fallback
+}
+
+export function requiredSections(override?: unknown): string[] {
+  return configList(override, "sections", (s) => s.replace(/^#+\s*/, "").trim(), DEFAULT_SECTIONS)
+}
+
+export function reviewTools(override?: unknown): string[] {
+  return configList(override, "reviewTools", (s) => s.trim().toLowerCase(), DEFAULT_REVIEW_TOOLS)
+}
+
+export function isReviewRun(tool: string, args: unknown, sections: string[], tools: string[]): boolean {
+  if (!tools.includes(tool.toLowerCase())) return false
+  const text = JSON.stringify(args ?? {})
+  return sections.some((section) => {
+    const escaped = section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    return new RegExp(`review-gate:\\s*${escaped}\\b`, "i").test(text)
+  })
+}
+
+function nearestRepo(start: string): string | undefined {
+  if (!fs.existsSync(start)) return undefined
+  let dir = fs.statSync(start).isDirectory() ? start : path.dirname(start)
+  while (true) {
+    try {
+      const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+      if (root) return root
+    } catch {
+      // not a repository here: walk up
+    }
+    const parent = path.dirname(dir)
+    if (parent === dir) return undefined
+    dir = parent
+  }
+}
+
+export function recordReviewRun(cwd: string, tool: string, args: unknown, sectionsOverride?: unknown, toolsOverride?: unknown): void {
+  if (!isReviewRun(tool, args, requiredSections(sectionsOverride), reviewTools(toolsOverride))) return
+  const candidates = new Set<string>()
+  if (headSha(cwd)) candidates.add(repoRoot(cwd))
+  for (const match of JSON.stringify(args ?? {}).matchAll(/(?:^|[\s"'\`(=:])((?:\/|~\/|\.{1,2}\/|[\w.-]+\/)[^\s"'\`),;]+)/g)) {
+    const raw = match[1].replace(/[.:;!?]+$/, "").replace(/^~/, process.env.HOME ?? "")
+    const repo = nearestRepo(path.resolve(cwd, raw))
+    if (repo) candidates.add(repo)
+  }
+  for (const dir of candidates) {
+    const sha = headSha(dir)
+    if (sha) markReviewed(dir, sha, tool)
+  }
 }
 
 // What the push carries: the merge base against the upstream or the remote default, so a multi-commit branch is gated as a whole.
@@ -126,33 +173,57 @@ export function reviewDirWritable(cwd: string): boolean {
 export function fallbackIgnored(cwd: string): boolean {
   if (reviewDir(cwd) !== path.join(repoRoot(cwd), ".review")) return true
   try {
-    execFileSync("git", ["check-ignore", "-q", ".review"], { cwd: repoRoot(cwd), stdio: ["ignore", "ignore", "ignore"] })
+    execFileSync("git", ["check-ignore", "-q", ".review/"], { cwd: repoRoot(cwd), stdio: ["ignore", "ignore", "ignore"] })
     return true
   } catch {
     return false
   }
 }
 
-export function markerPath(cwd: string, sha: string): string {
-  return path.join(reviewDir(cwd), `${sha}.inspected`)
+export function markerPath(cwd: string, sha: string, kind = "inspected"): string {
+  return path.join(reviewDir(cwd), `${sha}.${kind}`)
 }
 
-export function inspected(cwd: string, sha: string): boolean {
+function markerExists(cwd: string, sha: string, kind: string): boolean {
   try {
-    fs.accessSync(markerPath(cwd, sha))
+    fs.accessSync(markerPath(cwd, sha, kind))
     return true
   } catch {
     return false
   }
 }
 
-export function markInspected(cwd: string, sha: string, what: string): void {
+function writeMarker(cwd: string, sha: string, kind: string, what: string): void {
   try {
     fs.mkdirSync(reviewDir(cwd), { recursive: true })
-    fs.writeFileSync(markerPath(cwd, sha), `${new Date().toISOString()} ${what}\n`)
+    fs.writeFileSync(markerPath(cwd, sha, kind), `${sha} ${new Date().toISOString()} ${what}\n`)
   } catch {
     // read-only or no repository: the gate reports the missing marker
   }
+}
+
+export function inspected(cwd: string, sha: string): boolean {
+  return markerExists(cwd, sha, "inspected")
+}
+
+function evidencePath(cwd: string, sha: string): string {
+  return markerPath(cwd, sha, "reviewed")
+}
+
+export function reviewed(cwd: string, sha: string): boolean {
+  try {
+    return fs.readFileSync(evidencePath(cwd, sha), "utf8").includes(sha)
+  } catch {
+    return false
+  }
+}
+
+export function markReviewed(cwd: string, sha: string, what: string): void {
+  writeMarker(cwd, sha, "reviewed", what)
+}
+
+export function markInspected(cwd: string, sha: string, what: string): void {
+  writeMarker(cwd, sha, "inspected", what)
 }
 
 // A heading line, not the word: `## Reviewer notes` must not satisfy `## Review`.
@@ -185,21 +256,26 @@ export function isInspection(tool: string, args: unknown, cwd: string, sha: stri
   return undefined
 }
 
+function dirProblem(cwd: string, what: string): string | undefined {
+  if (!fallbackIgnored(cwd)) {
+    return `the ${what} lives in .review because .git/review is not writable — add '.review' to .gitignore first${what === "record" ? " (it must never be committed)" : ""}`
+  }
+  if (!reviewDirWritable(cwd)) return `${reviewDir(cwd)} is not writable here — the ${what} cannot be written`
+  return undefined
+}
+
 // Why a push is refused: the review record for the commit being pushed must exist and be complete.
 export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): string | undefined {
   const file = path.join(reviewDir(cwd), `${sha}.md`)
+  const problem = dirProblem(cwd, "record")
+  if (problem) return problem
   let text: string
   try {
     text = fs.readFileSync(file, "utf8")
   } catch {
-    if (!fallbackIgnored(cwd)) {
-      return `the record lives in .review because .git/review is not writable — add '.review' to .gitignore first (it must never be committed)`
-    }
-    if (!reviewDirWritable(cwd)) {
-      return `${reviewDir(cwd)} is not writable here — the record cannot be written`
-    }
     return `the review record ${file} is missing`
   }
+  if (!reviewed(cwd, sha)) return `no review evidence for ${sha} — run a review command or an independent reviewer first`
   const sections = requiredSections(sectionsOverride)
   const lacks = sections.filter((section) => !hasSection(text, section))
   if (lacks.length > 0) return `${file} lacks ${lacks.map((s) => `'## ${s}'`).join(", ")}`
@@ -215,12 +291,6 @@ export function refusal(cwd: string, sha: string, sectionsOverride?: unknown): s
     return `${file} does not name ${unnamed.length} changed file(s): ${unnamed.slice(0, 5).join(", ")}${unnamed.length > 5 ? ", …" : ""}`
   }
   if (changedFiles(cwd, sha).length > 0 && !inspected(cwd, sha)) {
-    if (!fallbackIgnored(cwd)) {
-      return `the inspection marker lives in .review because .git/review is not writable — add '.review' to .gitignore first`
-    }
-    if (!reviewDirWritable(cwd)) {
-      return `${reviewDir(cwd)} is not writable here — the inspection marker cannot be written`
-    }
     return `nothing has looked at this change yet — run 'git diff' or read the changed files (the plugin records it)`
   }
   return undefined
@@ -270,7 +340,7 @@ export function checkGate(cwd: string, trigger: string, sectionsOverride?: unkno
     const verdict = sections.includes(PONYTAIL) ? "; the ponytail section ends in 'net: -N lines' or 'Lean already'" : ""
     throw new Error(
       `push-review-gate: ${why} for ${sha} (trigger: ${trigger}). ` +
-        `Do the reviews first, then write .git/review/${sha}.md with ${list}${verdict}. The record is the trace of the reviews, not a substitute for them; it lives in .git, so it is never pushed.`,
+        `Do the reviews first (the gate must see a review run or command evidence), then write .git/review/${sha}.md with ${list}${verdict}. The record is the trace of the reviews, not a substitute for them; it lives in .git, so it is never pushed.`,
     )
   }
 }
