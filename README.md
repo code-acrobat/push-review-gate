@@ -24,6 +24,11 @@ not happen.
   unless `.git/review/<sha>.md` exists for the commit being pushed, with a
   `## Review` section, a `## Ponytail` section and a verdict
   (`net: -N lines` or `Lean already`).
+- The gate also requires review evidence for that commit:
+  `.git/review/<sha>.reviewed`, written when a review tool call (default `task`,
+  `subagent`, `delegate`) completes with a `review-gate: <Section>` marker in its
+  arguments or when a review command's prelude records it. A hand-written record
+  alone is refused.
 - Creating a pull or merge request is refused under the same rule.
 - The record sits inside `.git/`, so it is never pushed; it is named for the
   commit, so amending invalidates it and a stale record cannot be reused.
@@ -38,7 +43,7 @@ or an object when you pass options — a `[package, options]` array is the
 deprecated V1 shape and V2 drops it silently:
 
 ```json
-"plugins": ["@codeacrobat/push-review-gate@0.1.6"]
+"plugins": ["@codeacrobat/push-review-gate@0.2.0"]
 ```
 
 Without a config entry, copy it into the auto-load plugin dir:
@@ -72,6 +77,30 @@ the gate measures the pushed range, `git diff --shortstat <merge-base>..HEAD`
 
 Section headings are lines: `## Review` matches, `## Reviewer notes` does not,
 and the word inside prose does not count either.
+
+### Review evidence
+
+The gate refuses a record until the commit has evidence that a review actually
+ran. The plugin writes `.git/review/<sha>.reviewed` when a review tool call
+completes (tool names in the `reviewTools` option or config, default `task`,
+`subagent`, `delegate`; the arguments must include an explicit
+`review-gate: <Section>` marker naming a configured section, e.g.
+`review-gate: Review`), and a review command can write the same file in its
+prelude. A prelude records when
+the command is invoked, before the model runs; the plugin's tool-completion hook
+waits for the reviewer to finish. Both V1 and V2 shapes observe completed review
+tool calls; V1 reads `sections`/`reviewTools` from the config file. A commit
+amended after the review gets a new sha and loses the evidence with it.
+
+```json
+{
+  "package": "@codeacrobat/push-review-gate@0.2.0",
+  "options": {
+    "sections": ["Review", "Ponytail", "Security"],
+    "reviewTools": ["task", "subagent"]
+  }
+}
+```
 
 ### `## Review` — a correctness pass
 
@@ -172,12 +201,16 @@ Applies to every session, scratch directories included.
 
 - Review the diff — a correctness/robustness pass, then the ponytail review — fix
   what they find, repeat until an iteration finds nothing.
+- Run each lens through a review tool call carrying `review-gate: <Section>` (or
+  a review command whose prelude records it) so the gate sees
+  `.git/review/<HEAD>.reviewed`; an amended commit needs a fresh review.
 - Then write `.git/review/<HEAD>.md`: `## Review`, `## Ponytail` and the verdict
   (`net: -N lines` or `Lean already`) as heading lines, a `diff:` line with the
   change's shortstat (`git show --shortstat --format= HEAD`, or the pushed range
   on a branch), and every changed file named as its own path.
-- `push-review-gate` refuses a push without that record, and only once the change
-  was inspected (`git diff`, or reading the files) — look first, write second.
+- `push-review-gate` refuses a push without that record and review evidence for
+  the commit, and only once the change was inspected (`git diff`, or reading the
+  files) — look first, write second.
 - The record is the trace, not a substitute: never write it from memory; if you
   skipped a review, say so.
 - The lenses in force are the plugin entry's `sections`; a lens may have a command
@@ -216,7 +249,7 @@ your config, pass the list right there:
 ```json
 "plugins": [
   {
-    "package": "@codeacrobat/push-review-gate@0.1.6",
+    "package": "@codeacrobat/push-review-gate@0.2.0",
     "options": { "sections": ["Review", "Ponytail", "Security"] }
   }
 ]
@@ -248,8 +281,8 @@ be committed:
 echo '.review/' >> .gitignore
 ```
 
-The refusal tells you exactly that. Nothing else changes; the record and its
-inspection marker move together.
+The refusal tells you exactly that. Nothing else changes; the record, its
+inspection marker and its review-evidence marker move together.
 
 ## Limits
 
@@ -259,11 +292,11 @@ Stated so nobody trusts it further than it goes:
 - only OpenCode's tool calls are seen — a push from another shell, another
   harness or a direct API call is not gated (pair it with a `pre-push` hook if
   your workspace can install one);
-- the verdict is not checked for honesty: the gate proves the record exists for
-  that commit, not that the reviews were any good. An agent can satisfy it by
-  writing the file without reviewing — that is a process violation, and no
-  file-shaped check can detect it; it has happened once here, and the only fix
-  is doing the work before writing the record.
+- the verdict is not checked for honesty: the gate proves the record and a
+  review-run marker exist for that commit, not that the review was thorough. A
+  casual agent can no longer pass by writing only the record, but a determined
+  one can still forge the marker — this is a forgetfulness/casual-shortcut gate,
+  not a sandbox.
 
 ## License
 

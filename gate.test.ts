@@ -3,7 +3,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { execFileSync } from "node:child_process"
-import { callDir, changedFiles, checkGate, diffLine, fallbackIgnored, gateReason, hasSection, headSha, inspected, isInspection, isPush, markInspected, namesFile, pushBase, refusal, requiredSections } from "./gate.ts"
+import { callDir, changedFiles, checkGate, recordReviewRun, diffLine, fallbackIgnored, gateReason, hasSection, headSha, inspected, isInspection, isPush, isReviewRun, markInspected, markReviewed, namesFile, pushBase, refusal, requiredSections, reviewTools } from "./gate.ts"
 
 // No ambient config for the default scenarios.
 const neutral = fs.mkdtempSync(path.join(os.tmpdir(), "prg-cfg-"))
@@ -16,9 +16,10 @@ const repo = (): string => {
   return dir
 }
 
-const record = (dir: string, sha: string, body: string): void => {
+const record = (dir: string, sha: string, body: string, evidence = true): void => {
   fs.mkdirSync(path.join(dir, ".git", "review"), { recursive: true })
   fs.writeFileSync(path.join(dir, ".git", "review", `${sha}.md`), body)
+  if (evidence) markReviewed(dir, sha, "test")
 }
 
 // 1. no record: refused, and the refusal names the file
@@ -172,13 +173,15 @@ function configWith(sections: string[]): void {
   assert.match(refusal(dir, sha)!, /add '\.review' to \.gitignore/)
 
   fs.writeFileSync(path.join(dir, ".gitignore"), ".review/\n")
-  fs.mkdirSync(path.join(dir, ".review"), { recursive: true })
   assert.equal(fallbackIgnored(dir), true)
+  fs.mkdirSync(path.join(dir, ".review"), { recursive: true })
   fs.writeFileSync(path.join(dir, ".review", `${sha}.md`), "## Review\nx\n## Ponytail\nLean already\n")
+  markReviewed(dir, sha, "test")
   assert.equal(refusal(dir, sha), undefined)
   markInspected(dir, sha, "test")
   assert.equal(inspected(dir, sha), true)
   assert.match(fs.readFileSync(path.join(dir, ".review", `${sha}.inspected`), "utf8"), /test/)
+  assert.match(fs.readFileSync(path.join(dir, ".review", `${sha}.reviewed`), "utf8"), new RegExp(sha))
 
   fs.chmodSync(rd, 0o700)
 }
@@ -244,6 +247,48 @@ function configWith(sections: string[]): void {
   assert.equal(isInspection("shell", { command: "git show HEAD" }, dir, sha), "git")
   assert.equal(isInspection("read", { path: path.join(dir, "b.txt") }, dir, sha), "read")
   assert.equal(isInspection("read", { path: path.join(dir, "xb.txt") }, dir, sha), undefined)
+}
+
+// Review evidence: a record alone is refused until a review run or command left its marker.
+{
+  const dir = repo()
+  const sha = headSha(dir)!
+  record(dir, sha, "## Review\nx\n## Ponytail\nLean already\n", false)
+  assert.match(refusal(dir, sha)!, /no review evidence/)
+  markReviewed(dir, sha, "test")
+  assert.equal(refusal(dir, sha), undefined)
+
+  assert.deepEqual(reviewTools(), ["task", "subagent", "delegate"])
+  assert.deepEqual(reviewTools(["MyReviewer"]), ["myreviewer"])
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "prg-tools-"))
+  fs.mkdirSync(path.join(home, "opencode"), { recursive: true })
+  fs.writeFileSync(path.join(home, "opencode", "push-review-gate.json"), JSON.stringify({ reviewTools: ["MyReviewer"] }))
+  process.env.XDG_CONFIG_HOME = home
+  assert.deepEqual(reviewTools(), ["myreviewer"])
+  process.env.XDG_CONFIG_HOME = neutral
+  assert.equal(isReviewRun("task", { prompt: "Please review; review-gate: Security" }, ["Security"], ["task"]), true)
+  assert.equal(isReviewRun("task", { prompt: "review-gate: Review\nreview the changes" }, ["Review"], ["task"]), true)
+  assert.equal(isReviewRun("task", { prompt: "Fix push-review-gate typo" }, ["Review"], ["task"]), false)
+  assert.equal(isReviewRun("bash", { command: "echo review-gate: Security" }, ["Security"], ["task"]), false)
+  assert.equal(isReviewRun("task", { prompt: "review-gate: BlastRadius" }, ["BlastRadius"], ["task"]), true)
+  assert.equal(isReviewRun("task", { prompt: "review-gate: Other" }, ["Review"], ["task"]), false)
+  const nonrepo = fs.mkdtempSync(path.join(os.tmpdir(), "prg-nonrepo-"))
+  const target = repo()
+  fs.writeFileSync(path.join(target, "a.txt"), "a\n")
+  execFileSync("git", ["add", "a.txt"], { cwd: target })
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "a"], { cwd: target })
+  recordReviewRun(nonrepo, "task", { prompt: `Review ${target}/a.txt; review-gate: Review` }, ["Review"])
+  assert.match(fs.readFileSync(path.join(target, ".git", "review", `${headSha(target)}.reviewed`), "utf8"), new RegExp(headSha(target)!))
+  const relativeTarget = repo()
+  const rel = path.relative(nonrepo, relativeTarget)
+  recordReviewRun(nonrepo, "task", { prompt: `Review ${rel}; review-gate: Review` }, ["Review"])
+  assert.match(fs.readFileSync(path.join(relativeTarget, ".git", "review", `${headSha(relativeTarget)}.reviewed`), "utf8"), new RegExp(headSha(relativeTarget)!))
+  const untouched = repo()
+  recordReviewRun(nonrepo, "task", { prompt: `Fix ${untouched} build` }, ["Review"])
+  assert.equal(fs.existsSync(path.join(untouched, ".git", "review", `${headSha(untouched)}.reviewed`)), false)
+  record(dir, headSha(dir)!, "## Review\nx\n## Ponytail\nLean already\n")
+  fs.writeFileSync(path.join(dir, ".git", "review", `${headSha(dir)}.reviewed`), "")
+  assert.match(refusal(dir, headSha(dir)!)!, /no review evidence/)
 }
 
 console.log("gate.test.ts: all checks passed")
